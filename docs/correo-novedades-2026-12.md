@@ -31,7 +31,7 @@ no cambian: siguen gratis y sin límite, como cuando las creaste.**
 
 Todo está en tu panel: https://rifaclara.maudev.cl/panel
 
-Si algo no te funciona o se te ocurre qué falta, responde este correo. Lo leemos todos.
+Si algo no te funciona o se te ocurre qué falta, responde este correo. Lo leemos y te respondemos.
 
 Maudev · Rifa Clara
 
