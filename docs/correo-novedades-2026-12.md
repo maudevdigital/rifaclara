@@ -41,7 +41,5 @@ Maudev · Rifa Clara
 
 - Lista: rifas con `sin_limite = 1` y estado distinto de `cancelada`, unidas a
   `usuarios`, sin repetir correos y sin las cuentas propias de prueba.
-- "Responde este correo": las respuestas a `rifas@maudev.cl` deben llegar a algún
-  buzón. Si no hay ruta de Email Routing para esa dirección, agregar
-  `reply_to: contacto@maudev.cl` (ya llega a maudevchile@gmail.com).
+- Las respuestas llegan a contacto@maudev.cl (reply_to en api/src/correo.ts), que reenvía a Gmail.
 - Firma: "Maudev · Rifa Clara" (decidido).
