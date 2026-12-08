@@ -1,0 +1,190 @@
+---
+/**
+ * Opciones de Plus en el panel de una rifa. Sin Plus, cualquier opción abre el
+ * modal de pago; al volver de Flow se ejecuta sola la opción que se eligió.
+ */
+import { PLUS } from "@rifaclara/shared";
+import { pesos } from "../lib/formato";
+
+interface Props {
+  rifa: {
+    id: string; slug: string; titulo: string; estado: string; precio: number; desde: number; hasta: number;
+    cierreEn: number; zonaHoraria: string; premios: string[]; foto: string | null; plus: boolean; organizador: string | null;
+  };
+  tomados: string[];
+  sorteo: { id: string; ronda: number; momento: number; numerosEnSorteo: number; huella: string } | null;
+  ganadores: { premio: number; numero: string }[];
+}
+const { rifa: r, tomados, sorteo, ganadores } = Astro.props;
+const abierta = r.estado === "abierta";
+const conResultado = ganadores.length > 0 && !!sorteo;
+const plusUrl = Astro.url.searchParams.get("plus");
+const avisos: Record<string, [string, string]> = {
+  pagado: ["¡Plus activado! Ya puedes usar todas las opciones de esta rifa.", "bg-ok-soft text-ok"],
+  pendiente: ["Flow todavía no confirma el pago de Plus. Recarga esta página en un minuto.", "bg-pick text-pick-ink"],
+  rechazado: ["El pago de Plus fue rechazado. Puedes intentarlo de nuevo.", "bg-salvia text-danger"],
+  anulado: ["El pago de Plus se anuló. Puedes intentarlo de nuevo.", "bg-salvia text-danger"],
+};
+const origen = Astro.url.origin;
+const datos = JSON.stringify({
+  id: r.id, plus: r.plus, titulo: r.titulo, premio: r.premios[0] ?? "", premios: r.premios, precio: pesos(r.precio),
+  desde: r.desde, hasta: r.hasta, cierreEn: r.cierreEn, zona: r.zonaHoraria, foto: r.foto, tomados, organizador: r.organizador,
+  url: `${origen}/r/${r.slug}`, slug: r.slug,
+  certificado: conResultado ? {
+    ganadores: ganadores.map((g) => ({ premio: g.premio, numero: g.numero })), numerosEnSorteo: sorteo!.numerosEnSorteo,
+    ronda: sorteo!.ronda, momento: sorteo!.momento, huella: sorteo!.huella,
+    urlSorteo: `${origen}/sorteo/${sorteo!.id}`, urlRegistro: `${origen}/r/${r.slug}/registro`,
+  } : null,
+});
+const opciones = [
+  {
+    accion: "destacar", icono: "⭐", titulo: "Destacada en Rifa Clara",
+    texto: "Tu rifa aparece en la portada, donde llegan quienes buscan rifas.",
+    estado: r.plus ? (abierta ? "Activa: tu rifa ya aparece en la portada." : "La rifa ya cerró, así que dejó de aparecer.") : null,
+  },
+  {
+    accion: "estado", icono: "🖼️", titulo: "Imagen para estados e historias",
+    texto: "La grilla con los números vendidos, cuántos quedan y un QR a tu rifa. Hazla de nuevo cada vez que vendas.",
+    estado: r.plus ? "Toca para crearla con los números de ahora." : null,
+  },
+  {
+    accion: "compradores", icono: "📋", titulo: "Lista de compradores en Excel",
+    texto: "Nombre, WhatsApp, números, estado y fechas de cada reserva, para tu control y para rendir cuentas.",
+    estado: r.plus ? "Toca para descargarla." : null,
+  },
+  {
+    accion: "certificado", icono: "📄", titulo: "Certificado del sorteo en PDF",
+    texto: "Ganadores y cómo comprobar que el sorteo fue limpio, para mostrar a quienes compraron o donaron.",
+    estado: r.plus ? (conResultado ? "Toca para descargarlo." : "Disponible cuando salga el resultado del sorteo.") : null,
+  },
+];
+---
+<section data-plus={datos} class="grid gap-4 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+  {plusUrl && avisos[plusUrl] && <p class:list={["rounded-xl px-4 py-3 text-sm font-semibold", avisos[plusUrl][1]]}>{avisos[plusUrl][0]}</p>}
+  <div class="flex flex-wrap items-baseline justify-between gap-2">
+    <h2 class="text-xl font-semibold">Rifa Clara Plus {r.plus && <span class="ml-1 rounded-full bg-ok-soft px-2.5 py-0.5 align-middle text-xs font-semibold text-ok">Activo</span>}</h2>
+    {!r.plus && <span class="text-sm text-muted">{pesos(PLUS.precio)} por rifa · pago único</span>}
+  </div>
+  <div class="grid gap-3 sm:grid-cols-2">
+    {opciones.map((o) => {
+      const deshabilitada = r.plus && (o.accion === "destacar" || (o.accion === "certificado" && !conResultado));
+      return (
+        <button type="button" data-plus-accion={o.accion} disabled={deshabilitada}
+          class="grid content-start gap-1.5 rounded-xl border border-line bg-bg p-4 text-left transition enabled:hover:border-accent enabled:hover:shadow-sm disabled:cursor-default">
+          <span class="flex items-center gap-2 font-semibold"><span aria-hidden="true">{o.icono}</span>{o.titulo}</span>
+          <span class="text-sm text-muted">{o.texto}</span>
+          <span class:list={["text-sm font-semibold", r.plus ? "text-ok" : "text-accent"]}>{o.estado ?? `Activar con Plus · ${pesos(PLUS.precio)}`}</span>
+        </button>
+      );
+    })}
+  </div>
+  <p data-plus-mensaje aria-live="polite" class="min-h-5 text-sm"></p>
+</section>
+
+{!r.plus && (
+  <dialog data-plus-modal class="m-auto w-[min(32rem,calc(100%-2rem))] rounded-2xl border border-line bg-bg p-0 text-ink shadow-xl backdrop:bg-ink/50">
+    <div class="grid gap-4 p-6">
+      <div class="flex items-start justify-between gap-4">
+        <h2 class="text-2xl font-semibold">Activa Plus en esta rifa</h2>
+        <button data-plus-cerrar type="button" aria-label="Cerrar" class="rounded-lg px-2 text-2xl leading-none text-muted hover:text-ink">×</button>
+      </div>
+      <p class="text-muted">Un solo pago de <b class="text-ink">{pesos(PLUS.precio)}</b> para «{r.titulo}». Sin comisión sobre lo que vendas.</p>
+      <ul class="grid gap-2 text-sm">
+        {opciones.map((o) => <li class="flex gap-2"><span aria-hidden="true">✓</span><span><b>{o.titulo}.</b> <span class="text-muted">{o.texto}</span></span></li>)}
+      </ul>
+      <button data-plus-pagar type="button" class="rounded-xl bg-accent px-6 py-3.5 font-semibold text-accent-ink hover:brightness-110 disabled:opacity-60">Pagar {pesos(PLUS.precio)} con Flow</button>
+      <p class="text-center text-xs text-muted">Webpay, tarjetas y transferencia. Al volver, se abre sola la opción que elegiste.</p>
+      <p data-plus-error aria-live="polite" class="min-h-5 text-sm text-danger"></p>
+    </div>
+  </dialog>
+)}
+
+<script>
+  import { cargarImagen, dibujarEstado, fechaCorta } from "../lib/imagenes";
+
+  const caja = document.querySelector<HTMLElement>("[data-plus]");
+  if (caja) {
+    const d = JSON.parse(caja.dataset.plus!);
+    const mensaje = caja.querySelector<HTMLElement>("[data-plus-mensaje]")!;
+    const modal = document.querySelector<HTMLDialogElement>("[data-plus-modal]");
+    const clave = `plus-pendiente:${d.id}`;
+    const avisar = (texto: string, error = false) => {
+      mensaje.className = `min-h-5 text-sm ${error ? "text-danger" : "text-muted"}`;
+      mensaje.textContent = texto;
+    };
+
+    /** Entrega un archivo: en el celular abre "Compartir" (directo a estados), si no, lo descarga. */
+    async function entregar(blob: Blob, nombre: string) {
+      const archivo = new File([blob], nombre, { type: blob.type });
+      if (navigator.canShare?.({ files: [archivo] })) {
+        try { await navigator.share({ files: [archivo] }); return; } catch (e) { if ((e as Error).name === "AbortError") return; }
+      }
+      const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: nombre });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+    }
+
+    const acciones: Record<string, () => Promise<void>> = {
+      async estado() {
+        avisar("Preparando la imagen…");
+        const foto = d.foto ? await cargarImagen(d.foto).catch(() => null) : null;
+        const blob = await dibujarEstado({
+          titulo: d.titulo, premio: d.premio, precio: d.precio, sorteo: fechaCorta(d.cierreEn, d.zona),
+          desde: d.desde, hasta: d.hasta, tomados: d.tomados, url: d.url, foto,
+        });
+        await entregar(blob, `${d.slug}-estado.jpg`);
+        avisar("Lista. Súbela a tus estados de WhatsApp o a tus historias.");
+      },
+      async compradores() {
+        location.href = `/api/plus/${d.id}/compradores.csv`;
+        avisar("Descargando la lista…");
+      },
+      async certificado() {
+        if (!d.certificado) return;
+        avisar("Preparando el certificado…");
+        const { generarCertificado } = await import("../lib/certificado-pdf");
+        const bytes = await generarCertificado({
+          titulo: d.titulo, organizador: d.organizador, premios: d.premios, precio: d.precio, zona: d.zona, ...d.certificado,
+        });
+        await entregar(new Blob([bytes as BlobPart], { type: "application/pdf" }), `certificado-${d.slug}.pdf`);
+        avisar("Listo. Compártelo con quienes participaron.");
+      },
+    };
+
+    async function ejecutar(accion: string) {
+      try { await acciones[accion]?.(); } catch (e) { console.error(e); avisar((e as Error).message || "No se pudo. Intenta de nuevo.", true); }
+    }
+
+    caja.querySelectorAll<HTMLButtonElement>("[data-plus-accion]").forEach((b) => {
+      b.addEventListener("click", () => {
+        const accion = b.dataset.plusAccion!;
+        if (d.plus) { ejecutar(accion); return; }
+        // Sin Plus: se recuerda qué quería hacer y se abre el pago al tiro.
+        localStorage.setItem(clave, accion);
+        modal?.showModal();
+      });
+    });
+
+    modal?.querySelector("[data-plus-cerrar]")?.addEventListener("click", () => modal.close());
+    modal?.addEventListener("click", (e) => { if (e.target === modal) modal.close(); });
+    const pagar = modal?.querySelector<HTMLButtonElement>("[data-plus-pagar]");
+    pagar?.addEventListener("click", async () => {
+      const error = modal!.querySelector<HTMLElement>("[data-plus-error]")!;
+      pagar.disabled = true;
+      pagar.textContent = "Abriendo Flow…";
+      const res = await fetch(`/api/pagos/plus/${d.id}`, { method: "POST" });
+      const datos = await res.json().catch(() => ({}));
+      if (res.ok && datos.url) { location.href = datos.url; return; }
+      error.textContent = datos.error ?? "No se pudo iniciar el pago. Intenta de nuevo.";
+      pagar.disabled = false;
+      pagar.textContent = "Intentar de nuevo";
+    });
+
+    // De vuelta de Flow con Plus activo: se ejecuta lo que había elegido.
+    const pendiente = localStorage.getItem(clave);
+    if (d.plus && pendiente) {
+      localStorage.removeItem(clave);
+      if (pendiente !== "destacar" && !(pendiente === "certificado" && !d.certificado)) ejecutar(pendiente);
+    }
+  }
+</script>

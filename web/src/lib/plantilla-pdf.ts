@@ -39,7 +39,7 @@ export function numerosDe(desde: number, hasta: number): string[] {
   return Array.from({ length: hasta - desde + 1 }, (_, i) => String(desde + i).padStart(ancho, "0"));
 }
 
-async function qrComoImagen(pdf: PDFDocument, url: string): Promise<PDFImage> {
+export async function qrComoImagen(pdf: PDFDocument, url: string): Promise<PDFImage> {
   const { data, size } = encode(url, { ecc: "M", border: 1 });
   const escala = 8;
   const lienzo = document.createElement("canvas");

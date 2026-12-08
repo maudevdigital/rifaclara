@@ -1,6 +1,6 @@
 ---
 import { getCollection } from "astro:content";
-import { TRAMOS } from "@rifaclara/shared";
+import { PLUS, TRAMOS } from "@rifaclara/shared";
 import Base from "../layouts/Base.astro";
 import CrearRifa from "../components/CrearRifa.astro";
 import RifaEjemplo from "../components/RifaEjemplo.astro";
@@ -101,6 +101,29 @@ const jsonLd = [
     <RifaEjemplo />
   </section>
 
+  <section id="destacadas" data-destacadas hidden class="grid scroll-mt-6 gap-6 border-t border-line py-14">
+    <div class="grid gap-2">
+      <h2 class="text-3xl font-semibold tracking-tight">Rifas destacadas</h2>
+      <p class="max-w-[60ch] text-muted">Rifas abiertas ahora mismo. Elige un número y apoya una causa.</p>
+    </div>
+    <ul data-lista class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></ul>
+    <template data-tarjeta>
+      <li class="grid content-start overflow-hidden rounded-2xl border border-line bg-surface transition hover:border-accent">
+        <a class="grid content-start">
+          <span data-foto class="grid aspect-[16/9] place-items-center bg-accent text-4xl text-bg">🎟️</span>
+          <span class="grid gap-1.5 p-4">
+            <b data-titulo class="text-lg leading-snug"></b>
+            <span data-premio class="text-sm text-muted"></span>
+            <span class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <span data-precio class="rounded-md bg-pick px-2 py-0.5 font-mono text-sm font-semibold text-pick-ink"></span>
+              <span data-quedan class="font-mono text-xs text-muted"></span>
+            </span>
+          </span>
+        </a>
+      </li>
+    </template>
+  </section>
+
   <section id="como-funciona" class="grid scroll-mt-6 gap-6 border-t border-line py-14">
     <div class="grid gap-2">
       <h2 class="text-3xl font-semibold tracking-tight">Cómo hacer una rifa online en cuatro pasos</h2>
@@ -163,6 +186,7 @@ const jsonLd = [
         </li>
       ))}
     </ul>
+    <p class="text-sm text-muted"><b class="text-ink">Plus, {pesos(PLUS.precio)} por rifa:</b> destacada en la portada, imagen para estados, lista de compradores en Excel y certificado del sorteo. Opcional, se activa desde el panel.</p>
   </section>
 
   <section class="grid gap-6 py-14">
@@ -200,3 +224,35 @@ const jsonLd = [
 
   <CrearRifa />
 </Base>
+
+<script>
+  // La portada es estática: las destacadas (rifas abiertas con Plus) se piden al cargar.
+  const seccion = document.querySelector<HTMLElement>("[data-destacadas]");
+  if (seccion) {
+    const clp = new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 });
+    interface Destacada { slug: string; titulo: string; premio: string; precio: number; desde: number; hasta: number; foto: string | null; tomados: number }
+    fetch("/api/plus/destacadas")
+      .then((r) => (r.ok ? r.json() : { rifas: [] }))
+      .then(({ rifas }: { rifas: Destacada[] }) => {
+        if (!rifas.length) return;
+        const lista = seccion.querySelector("[data-lista]")!;
+        const plantilla = seccion.querySelector<HTMLTemplateElement>("[data-tarjeta]")!;
+        for (const r of rifas) {
+          const li = plantilla.content.cloneNode(true) as DocumentFragment;
+          const q = (s: string) => li.querySelector<HTMLElement>(s)!;
+          q("a").setAttribute("href", `/r/${r.slug}`);
+          q("[data-titulo]").textContent = r.titulo;
+          q("[data-premio]").textContent = r.premio;
+          q("[data-precio]").textContent = `${clp.format(r.precio)} el número`;
+          q("[data-quedan]").textContent = `Quedan ${r.hasta - r.desde + 1 - r.tomados}`;
+          if (r.foto) {
+            const img = Object.assign(document.createElement("img"), { src: r.foto, alt: `Premio: ${r.premio}`, loading: "lazy", className: "size-full object-cover" });
+            q("[data-foto]").replaceChildren(img);
+          }
+          lista.append(li);
+        }
+        seccion.hidden = false;
+      })
+      .catch(() => {});
+  }
+</script>

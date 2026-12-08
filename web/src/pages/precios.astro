@@ -1,5 +1,5 @@
 ---
-import { TRAMOS } from "@rifaclara/shared";
+import { PLUS, TRAMOS } from "@rifaclara/shared";
 import Base from "../layouts/Base.astro";
 import { pesos } from "../lib/formato";
 
@@ -10,6 +10,7 @@ const preguntas = [
   { p: "¿Cuándo se paga?", r: "Al crear una rifa de más de 100 números. Queda lista pero sin publicar hasta que se confirme el pago; en ese momento se publica sola." },
   { p: "¿Cómo se paga?", r: "Con Flow: Webpay, tarjetas de débito y crédito o transferencia." },
   { p: "¿Qué incluye?", r: "Todo: página de la rifa, grilla de números, reservas, boletos, panel de pagos, cierre automático y sorteo verificable en vivo. El precio solo cambia según la cantidad de números." },
+  { p: "¿Qué es Plus?", r: `Un extra opcional de ${pesos(PLUS.precio)} por rifa, en un solo pago: la rifa aparece destacada en la portada, y sumas una imagen para estados con la grilla actualizada, la lista de compradores en Excel y un certificado del sorteo en PDF. Se activa desde el panel de la rifa, cuando quieras.` },
 ];
 const faq = {
   "@context": "https://schema.org",
@@ -47,6 +48,22 @@ const faq = {
       <li>Vencimiento automático de reservas</li>
       <li>Sorteo verificable en vivo al cierre</li>
     </ul>
+  </section>
+
+  <section class="mt-6 grid gap-4 rounded-2xl border border-accent bg-surface p-6 sm:grid-cols-[1fr_auto] sm:items-center">
+    <div class="grid gap-2">
+      <h2 class="text-xl font-semibold">Plus, para vender más <span class="text-base font-normal text-muted">· opcional, en cualquier rifa</span></h2>
+      <ul class="grid list-disc gap-1.5 pl-5 text-muted marker:text-accent sm:grid-cols-2">
+        <li>Destacada en la portada de Rifa Clara</li>
+        <li>Imagen para estados e historias con la grilla al día</li>
+        <li>Lista de compradores en Excel</li>
+        <li>Certificado del sorteo en PDF</li>
+      </ul>
+    </div>
+    <div class="grid gap-0.5 sm:text-right">
+      <b class="font-mono text-3xl">{pesos(PLUS.precio)}</b>
+      <span class="text-xs text-muted">pago único por rifa</span>
+    </div>
   </section>
 
   <section class="mt-14 grid max-w-3xl gap-4">

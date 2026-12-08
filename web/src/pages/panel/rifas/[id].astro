@@ -4,6 +4,7 @@ import { apiServidor } from "../../../lib/api-servidor";
 import { fechaChile, pesos } from "../../../lib/formato";
 import { nombrePremio } from "../../../lib/sorteo-remoto";
 import { tramoPara } from "@rifaclara/shared";
+import PanelPlus from "../../../components/PanelPlus.astro";
 
 export const prerender = false;
 
@@ -12,8 +13,8 @@ interface Reserva {
   estado: "pendiente" | "pagada" | "vencida" | "liberada"; venceEn: number; creadoEn: number; pagadaEn: number | null;
 }
 interface Datos {
-  rifa: { id: string; slug: string; titulo: string; estado: string; precio: number; desde: number; hasta: number; cierreEn: number; zonaHoraria: string; premios: string[]; foto: string | null; og: string | null; pagado: number; conVentas: boolean };
-  sorteo: { id: string; estado: string; ronda: number; momento: number; numerosEnSorteo: number } | null;
+  rifa: { id: string; slug: string; titulo: string; estado: string; precio: number; desde: number; hasta: number; cierreEn: number; zonaHoraria: string; premios: string[]; foto: string | null; og: string | null; pagado: number; conVentas: boolean; plus: boolean; organizador: string | null };
+  sorteo: { id: string; estado: string; ronda: number; momento: number; numerosEnSorteo: number; huella: string } | null;
   ganadores: { premio: number; numero: string; nombre: string | null; telefono: string | null; codigo: string | null }[];
   reservas: Reserva[];
 }
@@ -27,6 +28,7 @@ const total = r ? r.hasta - r.desde + 1 : 0;
 const contar = (e: Reserva["estado"]) => lista.filter((x) => x.estado === e).reduce((s, x) => s + x.numeros.length, 0);
 const pagados = contar("pagada");
 const porConfirmar = contar("pendiente");
+const tomados = lista.filter((x) => x.estado === "pendiente" || x.estado === "pagada").flatMap((x) => x.numeros);
 const etiqueta = {
   pendiente: ["Por confirmar", "bg-pick text-pick-ink"],
   pagada: ["Pagado", "bg-ok-soft text-ok"],
@@ -112,6 +114,8 @@ const whatsapp = (x: Reserva) =>
           <div class="grid gap-1 rounded-xl border border-line bg-surface p-4"><span class="text-xs text-muted">{k}</span><b class="font-mono text-2xl">{v}</b></div>
         ))}
       </div>
+
+      {r.estado !== "pago_pendiente" && r.estado !== "cancelada" && <PanelPlus rifa={r} tomados={tomados} sorteo={datos!.sorteo} ganadores={datos!.ganadores} />}
 
       <div class="grid gap-3">
         <h2 class="text-xl font-semibold">Reservas</h2>

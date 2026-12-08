@@ -11,6 +11,7 @@ import { imagenes } from "./imagenes";
 import { organizadores } from "./organizadores";
 import { denuncias } from "./denuncias";
 import { procesarSellos } from "./registro";
+import { plus } from "./plus";
 
 // Sin ruta pública: todo llega desde rifaclara-web por el service binding API,
 // que reenvía rifaclara.maudev.cl/api/* tal cual (cookies incluidas).
@@ -40,6 +41,7 @@ app.route("/imagenes", imagenes);
 app.route("/organizadores", organizadores);
 app.route("/denuncias", denuncias);
 app.route("/sorteos", sorteos);
+app.route("/plus", plus);
 app.route("/lista-espera", listaEspera);
 
 app.notFound((c) => c.json({ error: "No existe esa ruta de la API" }, 404));

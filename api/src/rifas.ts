@@ -36,6 +36,7 @@ interface FilaRifa {
   og: string | null;
   creado_en: number;
   actualizado_en: number;
+  plus_en: number | null;
 }
 
 /** Ruta pública de una imagen guardada en R2 (la sirve la web en /fotos/*). */
@@ -195,8 +196,9 @@ rifas.get("/:id/reservas", requiereUsuario, async (c) => {
       cierreEn: r.cierre_en, zonaHoraria: r.zona_horaria, sorteoId: r.sorteo_id, premios: JSON.parse(r.premios) as string[],
       foto: urlFoto(r.foto), og: urlFoto(r.og), pagado: await pagadoPorPublicacion(c.env.DB, r.id),
       conVentas: results.some((x) => x.estado === "pendiente" || x.estado === "pagada"),
+      plus: !!r.plus_en, organizador: (await resumenOrganizador(c.env.DB, r.usuario_id))?.nombre ?? null,
     },
-    sorteo: s && { id: s.id, estado: s.estado, ronda: s.ronda, momento: s.momento, numerosEnSorteo: s.lista.length },
+    sorteo: s && { id: s.id, estado: s.estado, ronda: s.ronda, momento: s.momento, numerosEnSorteo: s.lista.length, huella: s.huella },
     ganadores,
     reservas: results.map((x) => ({ ...x, codigo: mostrarCodigo(x.codigo), numeros: JSON.parse(x.numeros) as string[] })),
   });

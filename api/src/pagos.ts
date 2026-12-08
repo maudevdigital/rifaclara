@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { tramoPara } from "@rifaclara/shared";
+import { PLUS, tramoPara } from "@rifaclara/shared";
 import type { Entorno } from "./auth";
 import { requiereUsuario } from "./auth";
 import { eventoRifa } from "./eventos";
@@ -30,8 +30,16 @@ async function procesarPago(db: D1Database, env: CloudflareBindings, token: stri
   if (!pago) throw new Error(`Flow informó un pago desconocido: ${f.commerceOrder}`);
   if (f.currency !== "CLP" || Number(f.amount) !== pago.monto) throw new Error(`Monto distinto en el pago ${pago.id}`);
   const estado = ESTADOS[f.status];
+  const plus = pago.tramo === PLUS.id;
 
-  if (estado === "pagado" && pago.estado !== "pagado") {
+  if (estado === "pagado" && pago.estado !== "pagado" && plus) {
+    await db.batch([
+      db.prepare("UPDATE pagos SET estado = 'pagado', pagado_en = ?, medio = ?, flow_order = ? WHERE id = ? AND estado != 'pagado'")
+        .bind(ahora(), f.paymentData?.media ?? null, f.flowOrder, pago.id),
+      db.prepare("UPDATE rifas SET plus_en = ?, actualizado_en = ? WHERE id = ? AND plus_en IS NULL").bind(ahora(), ahora(), pago.rifa_id),
+      await eventoRifa(db, pago.rifa_id, "plus_activado", { pago: pago.id, monto: pago.monto, flowOrder: f.flowOrder }),
+    ]);
+  } else if (estado === "pagado" && pago.estado !== "pagado") {
     // Si la rifa se agrandó mientras se pagaba, este pago queda abonado pero la
     // rifa no se publica hasta cubrir el tramo nuevo (se cobra solo la diferencia).
     const r = await db.prepare("SELECT desde, hasta FROM rifas WHERE id = ?").bind(pago.rifa_id).first<{ desde: number; hasta: number }>();
@@ -48,8 +56,11 @@ async function procesarPago(db: D1Database, env: CloudflareBindings, token: stri
   } else if ((estado === "rechazado" || estado === "anulado") && pago.estado === "pendiente") {
     await db.prepare("UPDATE pagos SET estado = ? WHERE id = ?").bind(estado, pago.id).run();
   }
-  return { rifaId: pago.rifa_id, estado };
+  return { rifaId: pago.rifa_id, estado, plus };
 }
+
+/** Estados en que Plus todavía sirve: abierta (destacada, imagen) o terminada (lista, certificado). */
+const ESTADOS_PLUS = ["abierta", "cerrando", "cerrada", "sorteada"];
 
 export const pagos = new Hono<Entorno>();
 
@@ -94,6 +105,38 @@ pagos.post("/rifa/:id", requiereUsuario, async (c) => {
   return c.json({ url: `${flow.url}?token=${flow.token}` });
 });
 
+/** El organizador activa Plus en su rifa: devuelve la página de pago de Flow. */
+pagos.post("/plus/:id", requiereUsuario, async (c) => {
+  const usuario = c.get("usuario")!;
+  const r = await c.env.DB.prepare("SELECT id, titulo, estado, plus_en FROM rifas WHERE id = ? AND usuario_id = ?")
+    .bind(c.req.param("id"), usuario.id).first<{ id: string; titulo: string; estado: string; plus_en: number | null }>();
+  if (!r) return c.json({ error: "No existe esa rifa en tu cuenta." }, 404);
+  if (r.plus_en) return c.json({ error: "Esta rifa ya tiene Plus." }, 409);
+  if (r.estado === "pago_pendiente") return c.json({ error: "Primero publica la rifa; después puedes sumarle Plus." }, 409);
+  if (!ESTADOS_PLUS.includes(r.estado)) return c.json({ error: "Esta rifa está cancelada." }, 409);
+
+  const orden = `rc-${generarId(12)}`;
+  let flow: Awaited<ReturnType<typeof crearPagoFlow>>;
+  try {
+    flow = await crearPagoFlow(c.env, {
+      orden,
+      asunto: `Rifa Clara Plus · ${r.titulo}`,
+      monto: PLUS.precio,
+      email: usuario.email,
+      urlConfirmacion: `${c.env.SITIO}/api/pagos/flow/confirmacion`,
+      urlRetorno: `${c.env.SITIO}/api/pagos/flow/retorno`,
+    });
+  } catch (e) {
+    if (!(e instanceof ErrorFlow)) throw e;
+    console.error(e);
+    return c.json({ error: "Flow no pudo iniciar el pago. Revisa que el correo de tu cuenta sea válido o intenta en unos minutos." }, 502);
+  }
+  await c.env.DB.prepare(
+    "INSERT INTO pagos (id, rifa_id, usuario_id, tramo, monto, flow_token, flow_order, creado_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+  ).bind(orden, r.id, usuario.id, PLUS.id, PLUS.precio, flow.token, flow.flowOrder, ahora()).run();
+  return c.json({ url: `${flow.url}?token=${flow.token}` });
+});
+
 /** Aviso de Flow (servidor a servidor) cuando cambia el estado de un pago. */
 pagos.post("/flow/confirmacion", async (c) => {
   const token = String((await c.req.parseBody()).token ?? "");
@@ -113,8 +156,8 @@ pagos.on(["GET", "POST"], "/flow/retorno", async (c) => {
   const token = c.req.method === "POST" ? String((await c.req.parseBody()).token ?? "") : (c.req.query("token") ?? "");
   if (!token) return c.redirect("/panel", 303);
   try {
-    const { rifaId, estado } = await procesarPago(c.env.DB, c.env, token);
-    return c.redirect(`/panel/rifas/${rifaId}?pago=${estado}`, 303);
+    const { rifaId, estado, plus } = await procesarPago(c.env.DB, c.env, token);
+    return c.redirect(`/panel/rifas/${rifaId}?${plus ? "plus" : "pago"}=${estado}`, 303);
   } catch (e) {
     console.error(e);
     return c.redirect("/panel?pago=error", 303);
