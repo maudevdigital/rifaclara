@@ -1,4 +1,5 @@
 ---
+import Icono from "../../components/Icono.astro";
 import Base from "../../layouts/Base.astro";
 import { apiServidor } from "../../lib/api-servidor";
 import { fechaChile, pesos } from "../../lib/formato";
@@ -38,7 +39,7 @@ const nuevo = Astro.url.searchParams.has("nuevo");
   {b && (
     <section class="mx-auto grid max-w-xl gap-5 py-6">
       {nuevo && b.estado === "pendiente" && (
-        <p class="rounded-xl bg-ok-soft px-4 py-3 text-sm font-semibold text-ok">✓ Números reservados. Ahora paga y avísale a quien organiza.</p>
+        <p class="flex gap-2 rounded-xl bg-ok-soft px-4 py-3 text-sm font-semibold text-ok"><Icono nombre="check" class="mt-0.5 size-4" /><span>Números reservados. Ahora paga y avísale a quien organiza.</span></p>
       )}
       {b.resultado && (
         <div class:list={["grid gap-2 rounded-2xl p-5", b.resultado.ganados.length ? "bg-pick text-pick-ink" : "border border-line bg-surface"]}>

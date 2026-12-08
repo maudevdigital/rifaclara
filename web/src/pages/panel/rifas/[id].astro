@@ -63,8 +63,8 @@ const whatsapp = (x: Reserva) =>
       {r.estado === "abierta" && r.cupoGratis !== null && r.cupoGratis <= VENTAS_GRATIS - AVISO_VENTAS && (
         <a href="#plus" class="rounded-xl bg-pick px-4 py-3 text-sm font-semibold text-pick-ink hover:brightness-95">
           {r.cupoGratis === 0
-            ? `Tu rifa llegó a ${VENTAS_GRATIS} números y está pausada para reservas nuevas. Actívala para seguir vendiendo →`
-            : `🎉 Llevas ${VENTAS_GRATIS - r.cupoGratis} de ${VENTAS_GRATIS} números gratis. Mira cómo seguir vendiendo sin límite →`}
+            ? `Tu rifa llegó a ${VENTAS_GRATIS} números y no recibe reservas nuevas. Activa Plus para seguir vendiendo.`
+            : `Llevas ${VENTAS_GRATIS - r.cupoGratis} de ${VENTAS_GRATIS} números gratis. Ver cómo seguir vendiendo después.`}
         </a>
       )}
       {pago && avisosPago[pago] && (

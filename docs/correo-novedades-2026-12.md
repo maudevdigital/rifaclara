@@ -26,7 +26,7 @@ confíen. Si creaste una rifa por error, ahora puedes cancelarla.
 - El certificado del sorteo en PDF, con los ganadores y cómo comprobar que fue limpio.
 
 **Un cambio para las rifas nuevas.** Desde ahora, una rifa nueva es gratis hasta
-30 números vendidos. Para seguir vendiendo, se activa Plus. **Tus rifas actuales
+30 números reservados. Para seguir vendiendo, se activa Plus. **Tus rifas actuales
 no cambian: siguen gratis y sin límite, como cuando las creaste.**
 
 Todo está en tu panel: https://rifaclara.maudev.cl/panel

@@ -1,4 +1,5 @@
 ---
+import Icono from "../../components/Icono.astro";
 import Base from "../../layouts/Base.astro";
 import { apiServidor } from "../../lib/api-servidor";
 import { fechaChile, pesos } from "../../lib/formato";
@@ -42,9 +43,9 @@ const etiquetas: Record<string, [string, string]> = {
       <aside data-novedades hidden class="grid gap-3 rounded-2xl border border-accent bg-surface p-5">
         <b class="text-lg">Novedades en Rifa Clara</b>
         <ul class="grid gap-2 text-sm leading-relaxed">
-          <li>✏️ <b>Ahora puedes editar tu rifa:</b> nombre, descripción, fecha, datos de pago y más. Si todavía no vende, también premios, precio y números. Y puedes cancelar las que creaste por error.</li>
-          <li>⭐ <b>Nuevo Plus ({pesos(PLUS.precio)} por rifa):</b> imagen para tus estados con la grilla al día, lista de compradores en Excel, certificado del sorteo en PDF y tu rifa destacada en la portada.</li>
-          <li>📌 <b>Cambio para las rifas nuevas:</b> son gratis hasta {VENTAS_GRATIS} números vendidos; para vender más se activa Plus. <b>Tus rifas actuales siguen igual que siempre, sin límite.</b></li>
+          <li class="flex gap-3"><Icono nombre="editar" class="mt-0.5 size-5 text-accent" /><span><b>Ahora puedes editar tu rifa:</b> nombre, descripción, fecha, datos de pago y más. Si todavía no vende, también premios, precio y números. Y puedes cancelar las que creaste por error.</span></li>
+          <li class="flex gap-3"><Icono nombre="estrella" class="mt-0.5 size-5 text-accent" /><span><b>Nuevo Plus ({pesos(PLUS.precio)} por rifa):</b> imagen para tus estados con la grilla al día, lista de compradores en Excel, certificado del sorteo en PDF y tu rifa destacada en la portada.</span></li>
+          <li class="flex gap-3"><Icono nombre="aviso" class="mt-0.5 size-5 text-accent" /><span><b>Cambio para las rifas nuevas:</b> son gratis hasta {VENTAS_GRATIS} números reservados; para recibir más se activa Plus. <b>Tus rifas actuales siguen igual que siempre, sin límite.</b></span></li>
         </ul>
         <button data-cerrar-novedades type="button" class="justify-self-start rounded-lg bg-accent px-5 py-2 text-sm font-semibold text-accent-ink">Entendido</button>
       </aside>

@@ -1,4 +1,5 @@
 ---
+import Icono from "../components/Icono.astro";
 import { getCollection } from "astro:content";
 import { PLUS, TRAMOS, VENTAS_GRATIS } from "@rifaclara/shared";
 import Base from "../layouts/Base.astro";
@@ -110,7 +111,7 @@ const jsonLd = [
     <template data-tarjeta>
       <li class="grid content-start overflow-hidden rounded-2xl border border-line bg-surface transition hover:border-accent">
         <a class="grid content-start">
-          <span data-foto class="grid aspect-[16/9] place-items-center bg-accent text-4xl text-bg">🎟️</span>
+          <span data-foto class="grid aspect-[16/9] place-items-center bg-accent text-bg"><Icono nombre="boleto" class="size-12 opacity-90" /></span>
           <span class="grid gap-1.5 p-4">
             <b data-titulo class="text-lg leading-snug"></b>
             <span data-premio class="text-sm text-muted"></span>
@@ -165,7 +166,7 @@ const jsonLd = [
         <thead class="bg-salvia text-xs text-muted uppercase"><tr><th class="px-4 py-3"><span class="sr-only">Tema</span></th><th class="px-4 py-3">Por WhatsApp y Excel</th><th class="px-4 py-3">Con Rifa Clara</th></tr></thead>
         <tbody>
           {comparacion.map(([tema, antes, ahora]) => (
-            <tr class="border-t border-line"><th scope="row" class="px-4 py-3 font-semibold">{tema}</th><td class="px-4 py-3 text-muted">{antes}</td><td class="px-4 py-3">✓ {ahora}</td></tr>
+            <tr class="border-t border-line"><th scope="row" class="px-4 py-3 font-semibold">{tema}</th><td class="px-4 py-3 text-muted">{antes}</td><td class="px-4 py-3"><span class="flex gap-2"><Icono nombre="check" class="mt-0.5 size-4 text-ok" />{ahora}</span></td></tr>
           ))}
         </tbody>
       </table>
@@ -182,7 +183,7 @@ const jsonLd = [
         <li class="grid gap-1 rounded-2xl border border-line bg-surface p-5">
           <span class="text-sm text-muted">{i === 0 ? "Hasta" : `De ${(TRAMOS[i - 1]!.hasta + 1).toLocaleString("es-CL")} a`} {t.hasta.toLocaleString("es-CL")} números</span>
           <b class="font-mono text-3xl">{t.precio === 0 ? "Gratis" : pesos(t.precio)}</b>
-          <span class="text-xs text-muted">{t.precio === 0 ? `hasta ${VENTAS_GRATIS} números vendidos` : "pago único, ventas sin límite"}</span>
+          <span class="text-xs text-muted">{t.precio === 0 ? `hasta ${VENTAS_GRATIS} números reservados` : "pago único, ventas sin límite"}</span>
         </li>
       ))}
     </ul>

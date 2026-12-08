@@ -142,7 +142,7 @@ const json = edicion ? JSON.stringify(edicion) : "";
     calculo.textContent = total > 0 && precio > 0
       ? `${total} números × ${clp.format(precio)} = ${clp.format(total * precio)} si vendes todo. ` +
         (!tramo ? "El máximo es 2.000 números."
-          : tramo.precio === 0 ? `Publicarla es gratis, y los primeros ${VENTAS_GRATIS} números vendidos no cuestan nada.`
+          : tramo.precio === 0 ? `Publicarla es gratis, y los primeros ${VENTAS_GRATIS} números reservados no cuestan nada.`
           : falta === 0 ? "Ya está pagada."
           : pagado > 0 ? `Ya pagaste ${clp.format(pagado)}: para este tamaño faltan ${clp.format(falta)}.`
           : `Publicarla cuesta ${clp.format(tramo.precio)}, pago único y sin comisión.`)

@@ -1,4 +1,5 @@
 ---
+import Icono from "./Icono.astro";
 /**
  * Opciones de Plus en el panel de una rifa. Sin Plus, cualquier opción abre el
  * modal de pago; al volver de Flow se ejecuta sola la opción que se eligió.
@@ -27,7 +28,7 @@ const usados = limitada ? VENTAS_GRATIS - r.cupoGratis! : 0;
 const pausada = limitada && r.cupoGratis === 0;
 const avisarLimite = limitada && abierta && usados >= AVISO_VENTAS;
 const avisos: Record<string, [string, string]> = {
-  pagado: ["¡Plus activado! Ya puedes usar todas las opciones de esta rifa.", "bg-ok-soft text-ok"],
+  pagado: ["Plus quedó activado en esta rifa. Ya puedes usar todas las opciones.", "bg-ok-soft text-ok"],
   pendiente: ["Flow todavía no confirma el pago de Plus. Recarga esta página en un minuto.", "bg-pick text-pick-ink"],
   rechazado: ["El pago de Plus fue rechazado. Puedes intentarlo de nuevo.", "bg-salvia text-danger"],
   anulado: ["El pago de Plus se anuló. Puedes intentarlo de nuevo.", "bg-salvia text-danger"],
@@ -45,27 +46,27 @@ const datos = JSON.stringify({
 });
 const opciones = [
   ...(limitada || r.plus ? [{
-    accion: "vender", icono: "🚀", titulo: "Ventas sin límite",
-    texto: `Una rifa gratis recibe hasta ${VENTAS_GRATIS} números reservados o vendidos. Con Plus, todos los que quieras.`,
+    accion: "vender", icono: "crecer" as const, titulo: "Ventas sin límite",
+    texto: `Sin Plus, una rifa gratis recibe hasta ${VENTAS_GRATIS} números reservados. Con Plus, hasta completar la grilla.`,
     estado: r.plus ? "Activo: tu rifa vende sin límite." : null,
   }] : []),
   {
-    accion: "destacar", icono: "⭐", titulo: "Destacada en Rifa Clara",
-    texto: "Tu rifa aparece en la portada, donde llegan quienes buscan rifas.",
+    accion: "destacar", icono: "estrella" as const, titulo: "Destacada en Rifa Clara",
+    texto: "Tu rifa aparece en la portada de Rifa Clara mientras esté abierta.",
     estado: r.plus ? (abierta ? "Activa: tu rifa ya aparece en la portada." : "La rifa ya cerró, así que dejó de aparecer.") : null,
   },
   {
-    accion: "estado", icono: "🖼️", titulo: "Imagen para estados e historias",
+    accion: "estado", icono: "estado" as const, titulo: "Imagen para estados e historias",
     texto: "La grilla con los números vendidos, cuántos quedan y un QR a tu rifa. Hazla de nuevo cada vez que vendas.",
     estado: r.plus ? "Toca para crearla con los números de ahora." : null,
   },
   {
-    accion: "compradores", icono: "📋", titulo: "Lista de compradores en Excel",
+    accion: "compradores", icono: "lista" as const, titulo: "Lista de compradores en Excel",
     texto: "Nombre, WhatsApp, números, estado y fechas de cada reserva, para tu control y para rendir cuentas.",
     estado: r.plus ? "Toca para descargarla." : null,
   },
   {
-    accion: "certificado", icono: "📄", titulo: "Certificado del sorteo en PDF",
+    accion: "certificado", icono: "certificado" as const, titulo: "Certificado del sorteo en PDF",
     texto: "Ganadores y cómo comprobar que el sorteo fue limpio, para mostrar a quienes compraron o donaron.",
     estado: r.plus ? (conResultado ? "Toca para descargarlo." : "Disponible cuando salga el resultado del sorteo.") : null,
   },
@@ -77,7 +78,7 @@ const opciones = [
     <div class="grid gap-3 rounded-xl bg-pick p-4 text-pick-ink sm:grid-cols-[1fr_auto] sm:items-center">
       <p>{pausada
         ? <><b>Tu rifa llegó a {VENTAS_GRATIS} números y está pausada para reservas nuevas.</b> Lo ya reservado y pagado sigue igual. Activa Plus para seguir vendiendo.</>
-        : <><b>🎉 Tu rifa está funcionando: llevas {usados} de {VENTAS_GRATIS} números gratis.</b> Al llegar a {VENTAS_GRATIS} se pausan las reservas nuevas. Con Plus sigues vendiendo sin límite.</>}</p>
+        : <><b>Llevas {usados} de {VENTAS_GRATIS} números gratis.</b> Al llegar a {VENTAS_GRATIS}, la rifa deja de recibir reservas nuevas. Con Plus sigue vendiendo hasta completar la grilla.</>}</p>
       <button type="button" data-plus-accion="vender" class="justify-self-start rounded-xl bg-ink px-5 py-2.5 font-semibold text-bg hover:brightness-110">Seguir vendiendo · {pesos(PLUS.precio)}</button>
     </div>
   )}
@@ -92,7 +93,7 @@ const opciones = [
       return (
         <button type="button" data-plus-accion={o.accion} disabled={deshabilitada}
           class="grid content-start gap-1.5 rounded-xl border border-line bg-bg p-4 text-left transition enabled:hover:border-accent enabled:hover:shadow-sm disabled:cursor-default">
-          <span class="flex items-center gap-2 font-semibold"><span aria-hidden="true">{o.icono}</span>{o.titulo}</span>
+          <span class="flex items-center gap-2.5 font-semibold"><span class="grid size-8 shrink-0 place-items-center rounded-lg bg-salvia text-accent"><Icono nombre={o.icono} class="size-[18px]" /></span>{o.titulo}</span>
           <span class="text-sm text-muted">{o.texto}</span>
           <span class:list={["text-sm font-semibold", r.plus ? "text-ok" : "text-accent"]}>{o.estado ?? `Activar con Plus · ${pesos(PLUS.precio)}`}</span>
         </button>
@@ -111,7 +112,7 @@ const opciones = [
       </div>
       <p class="text-muted">Un solo pago de <b class="text-ink">{pesos(PLUS.precio)}</b> para «{r.titulo}». Sin comisión sobre lo que vendas.</p>
       <ul class="grid gap-2 text-sm">
-        {opciones.map((o) => <li class="flex gap-2"><span aria-hidden="true">✓</span><span><b>{o.titulo}.</b> <span class="text-muted">{o.texto}</span></span></li>)}
+        {opciones.map((o) => <li class="flex gap-2"><Icono nombre="check" class="mt-0.5 size-4 text-ok" /><span><b>{o.titulo}.</b> <span class="text-muted">{o.texto}</span></span></li>)}
       </ul>
       <button data-plus-pagar type="button" class="rounded-xl bg-accent px-6 py-3.5 font-semibold text-accent-ink hover:brightness-110 disabled:opacity-60">Pagar {pesos(PLUS.precio)} con Flow</button>
       <p class="text-center text-xs text-muted">Webpay, tarjetas y transferencia. Al volver, se abre sola la opción que elegiste.</p>

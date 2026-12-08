@@ -1,4 +1,5 @@
 ---
+import Icono from "./Icono.astro";
 // Herramienta de sorteo de rifa. La lógica vive en src/scripts/sorteo-rifa.ts.
 const campo = "w-full rounded-lg border border-line bg-bg px-3 py-2.5 font-mono text-sm text-ink focus:border-accent focus:outline-none";
 const boton = "rounded-lg border border-line bg-surface px-3 py-2 text-sm font-medium hover:border-accent hover:text-accent";
@@ -14,7 +15,7 @@ const boton = "rounded-lg border border-line bg-surface px-3 py-2 text-sm font-m
     <ol data-resultados class="grid gap-2 sm:grid-cols-2" aria-label="Números ganadores"></ol>
 
     <div data-compartir hidden class="grid gap-2 rounded-xl bg-ok-soft px-4 py-3">
-      <span class="text-sm font-semibold text-ok">✓ Sorteo verificable registrado</span>
+      <span class="inline-flex items-center gap-1 text-sm font-semibold text-ok"><Icono nombre="check" class="size-4" />Sorteo verificable registrado</span>
       <span data-compartir-detalle class="font-mono text-xs break-words"></span>
       <span class="flex flex-wrap gap-4">
         <button data-copiar type="button" class="text-sm font-semibold text-accent underline underline-offset-2">Copiar enlace</button>
