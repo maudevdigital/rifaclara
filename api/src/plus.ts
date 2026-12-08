@@ -48,7 +48,9 @@ plus.get("/destacadas", async (c) => {
        (SELECT COUNT(*) FROM numeros n JOIN reservas s ON s.codigo = n.reserva_codigo
         WHERE n.rifa_id = r.id AND s.estado IN ('pendiente', 'pagada')) AS tomados
      FROM rifas r
+     JOIN usuarios u ON u.id = r.usuario_id
      WHERE r.plus_en IS NOT NULL AND r.estado = 'abierta' AND r.visibilidad = 'publica' AND r.cierre_en > ?
+       AND u.prueba = 0
      ORDER BY random() LIMIT 6`,
   ).bind(ahora()).all<{ premios: string; foto: string | null }>();
   const rifas = results.map(({ premios, foto, ...r }) => ({
