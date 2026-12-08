@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baseDeSlug, esquemaNuevaRifa, numerosDeRifa } from "../src/rifas-esquema";
+import { baseDeSlug, esquemaEdicion, esquemaNuevaRifa, numerosDeRifa, revisarEdicion } from "../src/rifas-esquema";
 import { aleatorio } from "../src/auth";
 
 const enUnaSemana = Math.floor(Date.now() / 1000) + 7 * 86400;
@@ -41,6 +41,42 @@ describe("nueva rifa", () => {
     expect(error({ ...valida, declaracion: false })).toMatch(/declaración/);
     expect(error({ ...valida, whatsapp: "123" })).toMatch(/WhatsApp/);
     expect(esquemaNuevaRifa.safeParse({ ...valida, whatsapp: "" }).success).toBe(true);
+  });
+});
+
+describe("editar rifa", () => {
+  const { declaracion: _, ...base } = valida;
+  const actual = esquemaEdicion.parse(base);
+  const revisar = (cambio: Partial<typeof actual>, conVentas: boolean) => revisarEdicion(actual, { ...actual, ...cambio }, conVentas);
+
+  it("sin ventas deja cambiar todo y anota el antes y el después", () => {
+    const r = revisar({ titulo: "Rifa Bomberos 3ª Compañía (corregida)", hasta: 150, precio: 3000 }, false);
+    expect(r).toMatchObject({ cambios: ["titulo", "precio", "hasta"] });
+    expect("registro" in r && r.registro.precio).toEqual({ antes: 2000, ahora: 3000 });
+  });
+
+  it("con ventas deja fijo lo que se compró", () => {
+    expect(revisar({ precio: 3000 }, true)).toMatchObject({ error: expect.stringMatching(/el precio/) });
+    expect(revisar({ premios: ["Otra cosa"] }, true)).toMatchObject({ error: expect.stringMatching(/los premios/) });
+    expect(revisar({ hasta: 90 }, true)).toMatchObject({ error: expect.stringMatching(/los números/) });
+    expect(revisar({ titulo: "Nombre corregido de la rifa", descripcion: "Más detalle" }, true)).toMatchObject({ cambios: ["titulo", "descripcion"] });
+  });
+
+  it("con ventas el sorteo solo se posterga", () => {
+    expect(revisar({ cierreEn: actual.cierreEn - 86400 }, true)).toMatchObject({ error: expect.stringMatching(/postergar/) });
+    expect(revisar({ cierreEn: actual.cierreEn + 86400 }, true)).toMatchObject({ cambios: ["cierreEn"] });
+    expect(revisar({ cierreEn: actual.cierreEn - 86400 }, false)).toMatchObject({ cambios: ["cierreEn"] });
+  });
+
+  it("revisa la fecha solo si cambió", () => {
+    const vieja = { ...actual, cierreEn: Math.floor(Date.now() / 1000) + 600 };
+    expect(revisarEdicion(vieja, { ...vieja, titulo: "Otro nombre de rifa" }, true)).toMatchObject({ cambios: ["titulo"] });
+    expect(revisar({ cierreEn: Math.floor(Date.now() / 1000) + 60 }, false)).toMatchObject({ error: expect.stringMatching(/una hora/) });
+  });
+
+  it("no anota en el registro público los datos de pago ni el WhatsApp", () => {
+    const r = revisar({ mediosPago: "Cuenta RUT 98.765.432-1", whatsapp: "56987654321" }, true);
+    expect("registro" in r && r.registro).toEqual({ mediosPago: "cambió", whatsapp: "cambió" });
   });
 });
 

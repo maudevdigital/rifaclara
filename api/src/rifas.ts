@@ -3,7 +3,8 @@ import type { Entorno } from "./auth";
 import { requiereUsuario } from "./auth";
 import { eventoRifa } from "./eventos";
 import { generarId } from "./lista";
-import { baseDeSlug, esquemaNuevaRifa } from "./rifas-esquema";
+import { baseDeSlug, esquemaEdicion, esquemaNuevaRifa, revisarEdicion, type EdicionRifa } from "./rifas-esquema";
+import { pagadoPorPublicacion } from "./pagos";
 import { mostrarCodigo, vencerReservas } from "./reservas";
 import { avanzarRifa } from "./cierre";
 import { resolverSorteo } from "./sorteos";
@@ -34,6 +35,7 @@ interface FilaRifa {
   foto: string | null;
   og: string | null;
   creado_en: number;
+  actualizado_en: number;
 }
 
 /** Ruta pública de una imagen guardada en R2 (la sirve la web en /fotos/*). */
@@ -66,6 +68,88 @@ rifas.post("/", requiereUsuario, async (c) => {
   return c.json({ id, slug, requierePago: tramo.precio > 0, precio: tramo.precio }, 201);
 });
 
+/** Los campos editables de una rifa, tal como se guardan. */
+const edicionDe = (r: FilaRifa): EdicionRifa => ({
+  titulo: r.titulo, descripcion: r.descripcion ?? "", premios: JSON.parse(r.premios) as string[], precio: r.precio,
+  desde: r.desde, hasta: r.hasta, mediosPago: r.medios_pago, whatsapp: r.whatsapp ?? "", cierreEn: r.cierre_en,
+  horasReserva: r.horas_reserva, maxPorPersona: r.max_por_persona,
+});
+
+/** Hay números tomados (reservados o pagados): lo que se compró ya no se puede cambiar. */
+const tieneVentas = async (db: D1Database, rifaId: string) =>
+  !!(await db.prepare("SELECT 1 FROM reservas WHERE rifa_id = ? AND estado IN ('pendiente', 'pagada') LIMIT 1").bind(rifaId).first());
+
+const EDITABLE = ["abierta", "pago_pendiente"];
+
+/** La rifa del organizador para el formulario de edición. */
+rifas.get("/:id/edicion", requiereUsuario, async (c) => {
+  const r = await c.env.DB.prepare("SELECT * FROM rifas WHERE id = ? AND usuario_id = ?")
+    .bind(c.req.param("id"), c.get("usuario")!.id).first<FilaRifa>();
+  if (!r) return c.json({ error: "No existe esa rifa en tu cuenta." }, 404);
+  await vencerReservas(c.env.DB, r.id);
+  return c.json({
+    id: r.id, slug: r.slug, estado: r.estado, editable: EDITABLE.includes(r.estado), foto: urlFoto(r.foto),
+    zonaHoraria: r.zona_horaria, conVentas: await tieneVentas(c.env.DB, r.id),
+    pagado: await pagadoPorPublicacion(c.env.DB, r.id), rifa: edicionDe(r),
+  });
+});
+
+/**
+ * Guarda la edición. Con ventas, lo que se compró queda fijo (ver revisarEdicion).
+ * Si el nuevo tamaño cae en un tramo más caro que lo ya pagado, la rifa vuelve a
+ * "pago_pendiente" hasta pagar la diferencia; si cae en uno ya cubierto, se publica.
+ */
+rifas.put("/:id", requiereUsuario, async (c) => {
+  const datos = esquemaEdicion.safeParse(await c.req.json().catch(() => null));
+  if (!datos.success) return c.json({ error: datos.error.issues[0]?.message ?? "Datos inválidos" }, 400);
+  const r = await c.env.DB.prepare("SELECT * FROM rifas WHERE id = ? AND usuario_id = ?")
+    .bind(c.req.param("id"), c.get("usuario")!.id).first<FilaRifa>();
+  if (!r) return c.json({ error: "No existe esa rifa en tu cuenta." }, 404);
+  if (!EDITABLE.includes(r.estado) || (r.estado === "abierta" && r.cierre_en <= ahora())) {
+    return c.json({ error: "Esta rifa ya cerró: no se puede editar." }, 409);
+  }
+  await vencerReservas(c.env.DB, r.id);
+  const revision = revisarEdicion(edicionDe(r), datos.data, await tieneVentas(c.env.DB, r.id));
+  if ("error" in revision) return c.json({ error: revision.error }, 409);
+  if (revision.cambios.length === 0) return c.json({ id: r.id, slug: r.slug, cambios: [], requierePago: r.estado === "pago_pendiente" });
+
+  const d = datos.data;
+  const tramo = tramoPara(d.hasta - d.desde + 1)!;
+  const falta = tramo.precio - (await pagadoPorPublicacion(c.env.DB, r.id));
+  const estado = falta > 0 ? "pago_pendiente" : "abierta";
+  const t = ahora();
+  // Si la edición solo vale sin ventas, se vuelve a exigir en el mismo UPDATE: así una
+  // reserva que entra entre la revisión y el guardado no queda con condiciones cambiadas.
+  const soloSinVentas = revision.cambios.some((k) => ["premios", "precio", "desde", "hasta"].includes(k)) || d.cierreEn < r.cierre_en;
+  const sinVentas = soloSinVentas ? " AND NOT EXISTS (SELECT 1 FROM reservas WHERE rifa_id = rifas.id AND estado IN ('pendiente', 'pagada'))" : "";
+  const actualizada = await c.env.DB.prepare(
+    `UPDATE rifas SET titulo = ?, descripcion = ?, premios = ?, precio = ?, desde = ?, hasta = ?, medios_pago = ?,
+       whatsapp = ?, cierre_en = ?, horas_reserva = ?, max_por_persona = ?, estado = ?, actualizado_en = ?
+     WHERE id = ? AND estado = ? AND actualizado_en = ?${sinVentas} RETURNING id`,
+  ).bind(d.titulo, d.descripcion || null, JSON.stringify(d.premios), d.precio, d.desde, d.hasta, d.mediosPago,
+    d.whatsapp || null, d.cierreEn, d.horasReserva, d.maxPorPersona, estado, t, r.id, r.estado, r.actualizado_en).first();
+  if (!actualizada) return c.json({ error: "La rifa cambió mientras la editabas. Recarga la página e intenta de nuevo." }, 409);
+  await (await eventoRifa(c.env.DB, r.id, "editada", revision.registro)).run();
+  return c.json({ id: r.id, slug: r.slug, cambios: revision.cambios, requierePago: estado === "pago_pendiente", falta: Math.max(falta, 0) });
+});
+
+/** Cancelar una rifa sin números reservados ni pagados (por ejemplo, una creada dos veces). */
+rifas.post("/:id/cancelar", requiereUsuario, async (c) => {
+  const r = await c.env.DB.prepare("SELECT id, estado FROM rifas WHERE id = ? AND usuario_id = ?")
+    .bind(c.req.param("id"), c.get("usuario")!.id).first<{ id: string; estado: string }>();
+  if (!r) return c.json({ error: "No existe esa rifa en tu cuenta." }, 404);
+  if (!EDITABLE.includes(r.estado)) return c.json({ error: "Esta rifa ya cerró: no se puede cancelar." }, 409);
+  await vencerReservas(c.env.DB, r.id);
+  if (await tieneVentas(c.env.DB, r.id)) {
+    return c.json({ error: "Hay números reservados o pagados: libéralos o espera a que venzan antes de cancelar." }, 409);
+  }
+  const cancelada = await c.env.DB.prepare("UPDATE rifas SET estado = 'cancelada', actualizado_en = ? WHERE id = ? AND estado = ? RETURNING id")
+    .bind(ahora(), r.id, r.estado).first();
+  if (!cancelada) return c.json({ error: "La rifa cambió recién. Recarga la página." }, 409);
+  await (await eventoRifa(c.env.DB, r.id, "cancelada", {})).run();
+  return c.json({ ok: true });
+});
+
 /** Rifas del organizador, con cuántos números hay pagados y reservados. */
 rifas.get("/", requiereUsuario, async (c) => {
   const { results } = await c.env.DB.prepare(
@@ -75,7 +159,7 @@ rifas.get("/", requiereUsuario, async (c) => {
      FROM rifas r
      LEFT JOIN numeros n ON n.rifa_id = r.id
      LEFT JOIN reservas s ON s.codigo = n.reserva_codigo
-     WHERE r.usuario_id = ?
+     WHERE r.usuario_id = ? AND r.estado != 'cancelada'
      GROUP BY r.id
      ORDER BY r.creado_en DESC`,
   ).bind(c.get("usuario")!.id).all<{ foto: string | null }>();
@@ -109,7 +193,8 @@ rifas.get("/:id/reservas", requiereUsuario, async (c) => {
     rifa: {
       id: r.id, slug: r.slug, titulo: r.titulo, estado: r.estado, precio: r.precio, desde: r.desde, hasta: r.hasta,
       cierreEn: r.cierre_en, zonaHoraria: r.zona_horaria, sorteoId: r.sorteo_id, premios: JSON.parse(r.premios) as string[],
-      foto: urlFoto(r.foto), og: urlFoto(r.og),
+      foto: urlFoto(r.foto), og: urlFoto(r.og), pagado: await pagadoPorPublicacion(c.env.DB, r.id),
+      conVentas: results.some((x) => x.estado === "pendiente" || x.estado === "pagada"),
     },
     sorteo: s && { id: s.id, estado: s.estado, ronda: s.ronda, momento: s.momento, numerosEnSorteo: s.lista.length },
     ganadores,

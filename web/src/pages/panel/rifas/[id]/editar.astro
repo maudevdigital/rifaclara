@@ -1,0 +1,61 @@
+---
+import Base from "../../../../layouts/Base.astro";
+import FormularioRifa from "../../../../components/FormularioRifa.astro";
+import { apiServidor } from "../../../../lib/api-servidor";
+import type { Edicion } from "../../../../lib/tipos-rifa";
+
+export const prerender = false;
+
+const id = Astro.params.id ?? "";
+const { estado, datos } = await apiServidor<Edicion>(Astro.request, `/api/rifas/${encodeURIComponent(id)}/edicion`);
+if (estado === 401) return Astro.redirect("/ingresar");
+if (!datos) Astro.response.status = 404;
+---
+<Base title={datos ? `Editar ${datos.rifa.titulo} | Rifa Clara` : "Rifa no encontrada | Rifa Clara"} description="Edita tu rifa." noindex>
+  <section class="grid max-w-3xl gap-6 py-6">
+    {!datos && (
+      <div class="grid gap-4 py-10">
+        <h1 class="text-4xl font-semibold">No encontramos esta rifa en tu cuenta</h1>
+        <a class="text-accent underline" href="/panel">Volver a mis rifas</a>
+      </div>
+    )}
+    {datos && (
+      <>
+        <div class="grid gap-1">
+          <a href={`/panel/rifas/${datos.id}`} class="text-sm text-muted hover:text-ink">← Volver a la rifa</a>
+          <h1 class="text-4xl font-semibold tracking-tight">Editar rifa</h1>
+          <p class="text-muted">El enlace de la rifa no cambia: <code class="font-mono text-ink">{Astro.url.origin}/r/{datos.slug}</code></p>
+        </div>
+        {datos.editable ? (
+          <>
+            <FormularioRifa edicion={datos} />
+            {!datos.conVentas && (
+              <div class="grid gap-3 rounded-2xl border border-line p-5">
+                <b>Cancelar esta rifa</b>
+                <p class="text-sm text-muted">Sirve si la creaste dos veces o ya no la vas a hacer. Su página deja de estar disponible y no se puede deshacer.</p>
+                <button data-cancelar={datos.id} type="button" class="justify-self-start rounded-lg border border-line px-4 py-2 text-sm font-semibold hover:border-danger hover:text-danger disabled:opacity-60">Cancelar rifa</button>
+                <p data-mensaje-cancelar aria-live="polite" class="min-h-5 text-sm text-danger"></p>
+              </div>
+            )}
+          </>
+        ) : (
+          <p class="rounded-xl border border-line bg-surface p-5">Esta rifa ya cerró, así que no se puede editar. Lo que pasó en ella queda en su <a class="text-accent underline" href={`/r/${datos.slug}/registro`}>registro público</a>.</p>
+        )}
+      </>
+    )}
+  </section>
+</Base>
+
+<script>
+  const boton = document.querySelector<HTMLButtonElement>("[data-cancelar]");
+  boton?.addEventListener("click", async () => {
+    if (!confirm("¿Cancelar esta rifa? Su página dejará de estar disponible y no se puede deshacer.")) return;
+    const salida = document.querySelector<HTMLElement>("[data-mensaje-cancelar]")!;
+    boton.disabled = true;
+    const res = await fetch(`/api/rifas/${boton.dataset.cancelar}/cancelar`, { method: "POST" });
+    const datos = await res.json().catch(() => ({}));
+    if (res.ok) { location.href = "/panel"; return; }
+    salida.textContent = datos.error ?? "No se pudo cancelar. Intenta de nuevo.";
+    boton.disabled = false;
+  });
+</script>

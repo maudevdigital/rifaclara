@@ -10,6 +10,16 @@ const ahora = () => Math.floor(Date.now() / 1000);
 const ESTADOS = { 1: "pendiente", 2: "pagado", 3: "rechazado", 4: "anulado" } as const;
 
 /**
+ * Lo que ya se pagó por publicar la rifa (todos los pagos confirmados de tramos).
+ * Al agrandar una rifa ya pagada solo se cobra la diferencia con el tramo nuevo.
+ */
+export async function pagadoPorPublicacion(db: D1Database, rifaId: string): Promise<number> {
+  const fila = await db.prepare("SELECT COALESCE(SUM(monto), 0) AS total FROM pagos WHERE rifa_id = ? AND estado = 'pagado' AND tramo != 'plus'")
+    .bind(rifaId).first<{ total: number }>();
+  return fila?.total ?? 0;
+}
+
+/**
  * Consulta a Flow el estado real del pago (nunca se confía en lo que llega en
  * la petición) y, si está pagado, publica la rifa. Idempotente.
  */
@@ -22,11 +32,17 @@ async function procesarPago(db: D1Database, env: CloudflareBindings, token: stri
   const estado = ESTADOS[f.status];
 
   if (estado === "pagado" && pago.estado !== "pagado") {
+    // Si la rifa se agrandó mientras se pagaba, este pago queda abonado pero la
+    // rifa no se publica hasta cubrir el tramo nuevo (se cobra solo la diferencia).
+    const r = await db.prepare("SELECT desde, hasta FROM rifas WHERE id = ?").bind(pago.rifa_id).first<{ desde: number; hasta: number }>();
+    const cubre = !!r && (tramoPara(r.hasta - r.desde + 1)?.precio ?? Infinity) <= (await pagadoPorPublicacion(db, pago.rifa_id)) + pago.monto;
     await db.batch([
       db.prepare("UPDATE pagos SET estado = 'pagado', pagado_en = ?, medio = ?, flow_order = ? WHERE id = ? AND estado != 'pagado'")
         .bind(ahora(), f.paymentData?.media ?? null, f.flowOrder, pago.id),
-      db.prepare("UPDATE rifas SET estado = 'abierta', plan = ?, actualizado_en = ? WHERE id = ? AND estado = 'pago_pendiente'")
-        .bind(pago.tramo, ahora(), pago.rifa_id),
+      cubre
+        ? db.prepare("UPDATE rifas SET estado = 'abierta', plan = ?, actualizado_en = ? WHERE id = ? AND estado = 'pago_pendiente'")
+          .bind(pago.tramo, ahora(), pago.rifa_id)
+        : db.prepare("UPDATE rifas SET plan = ?, actualizado_en = ? WHERE id = ?").bind(pago.tramo, ahora(), pago.rifa_id),
       await eventoRifa(db, pago.rifa_id, "plan_pagado", { pago: pago.id, monto: pago.monto, tramo: pago.tramo, flowOrder: f.flowOrder }),
     ]);
   } else if ((estado === "rechazado" || estado === "anulado") && pago.estado === "pendiente") {
@@ -48,6 +64,12 @@ pagos.post("/rifa/:id", requiereUsuario, async (c) => {
   const cantidad = r.hasta - r.desde + 1;
   const tramo = tramoPara(cantidad);
   if (!tramo || tramo.precio === 0) return c.json({ error: "Esta rifa no necesita pago." }, 409);
+  // Si ya pagó un tramo menor (y después agrandó la rifa), se cobra solo la diferencia.
+  const monto = tramo.precio - (await pagadoPorPublicacion(c.env.DB, r.id));
+  if (monto <= 0) {
+    await c.env.DB.prepare("UPDATE rifas SET estado = 'abierta', actualizado_en = ? WHERE id = ? AND estado = 'pago_pendiente'").bind(ahora(), r.id).run();
+    return c.json({ url: `/panel/rifas/${r.id}?pago=pagado` });
+  }
 
   const orden = `rc-${generarId(12)}`;
   let flow: Awaited<ReturnType<typeof crearPagoFlow>>;
@@ -55,7 +77,7 @@ pagos.post("/rifa/:id", requiereUsuario, async (c) => {
     flow = await crearPagoFlow(c.env, {
       orden,
       asunto: `Rifa Clara · rifa de ${cantidad} números · ${r.titulo}`,
-      monto: tramo.precio,
+      monto,
       email: usuario.email,
       urlConfirmacion: `${c.env.SITIO}/api/pagos/flow/confirmacion`,
       urlRetorno: `${c.env.SITIO}/api/pagos/flow/retorno`,
@@ -68,7 +90,7 @@ pagos.post("/rifa/:id", requiereUsuario, async (c) => {
   }
   await c.env.DB.prepare(
     "INSERT INTO pagos (id, rifa_id, usuario_id, tramo, monto, flow_token, flow_order, creado_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-  ).bind(orden, r.id, usuario.id, tramo.id, tramo.precio, flow.token, flow.flowOrder, ahora()).run();
+  ).bind(orden, r.id, usuario.id, tramo.id, monto, flow.token, flow.flowOrder, ahora()).run();
   return c.json({ url: `${flow.url}?token=${flow.token}` });
 });
 
