@@ -32,7 +32,7 @@ const etiquetas: Record<string, [string, string]> = {
         <h1 class="text-4xl font-semibold tracking-tight">Mis rifas</h1>
         <p class="text-sm text-muted">
           {yo.datos.usuario.email}
-          {yo.datos.admin && <> · <a href="/panel/denuncias" class="underline hover:text-ink">Denuncias</a></>}
+          {yo.datos.admin && <> · <a href="/panel/denuncias" class="underline hover:text-ink">Denuncias</a> · <a href="/panel/novedades" class="underline hover:text-ink">Novedades</a></>}
           · <button data-salir type="button" class="underline hover:text-ink">Salir</button>
         </p>
       </div>

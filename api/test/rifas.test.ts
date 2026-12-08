@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { baseDeSlug, esquemaEdicion, esquemaNuevaRifa, numerosDeRifa, revisarEdicion } from "../src/rifas-esquema";
 import { aleatorio } from "../src/auth";
 import { tieneLimite } from "@rifaclara/shared";
+import { correoNovedades, correoRecordatorio } from "../src/correos-organizador";
 
 const enUnaSemana = Math.floor(Date.now() / 1000) + 7 * 86400;
 const valida = {
@@ -105,5 +106,29 @@ describe("utilidades", () => {
     const a = aleatorio(), b = aleatorio();
     expect(a).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(a).not.toBe(b);
+  });
+});
+
+describe("correos a organizadores", () => {
+  const base = {
+    id: "r1", slug: "rifa-bomberos", titulo: "Rifa <Bomberos>", estado: "abierta", desde: 1, hasta: 100,
+    cierreEn: 1_800_000_000, zonaHoraria: "America/Santiago", plan: "gratis", plusEn: null, sinLimite: 0, pagados: 0, pendientes: 0,
+  };
+  const sitio = "https://rifaclara.maudev.cl";
+  it("elige el recordatorio según cómo va la rifa", () => {
+    expect(correoRecordatorio(base, sitio).asunto).toContain("todavía no tiene reservas");
+    expect(correoRecordatorio({ ...base, pagados: 3, pendientes: 2 }, sitio).asunto).toBe("Tienes 2 números reservados por confirmar en «Rifa <Bomberos>»");
+    expect(correoRecordatorio({ ...base, pagados: 5 }, sitio).asunto).toContain("Así va tu rifa");
+    expect(correoRecordatorio({ ...base, estado: "pago_pendiente", hasta: 300 }, sitio).asunto).toContain("todavía no está publicada");
+  });
+  it("escapa el título en el HTML y avisa el cupo solo si hay límite", () => {
+    const c = correoRecordatorio({ ...base, pagados: 5 }, sitio);
+    expect(c.html).toContain("Rifa &lt;Bomberos&gt;");
+    expect(c.html).not.toContain("<Bomberos>");
+    expect(c.texto).toContain("llevas 5");
+    expect(correoRecordatorio({ ...base, pagados: 5, sinLimite: 1 }, sitio).texto).not.toContain("números gratis");
+  });
+  it("las novedades dicen que las rifas actuales siguen sin límite", () => {
+    expect(correoNovedades(sitio).texto).toContain("Tus rifas actuales no cambian");
   });
 });

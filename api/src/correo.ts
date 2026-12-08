@@ -6,6 +6,12 @@ export async function enviarCorreo(
   env: CloudflareBindings,
   { para, asunto, html, texto }: { para: string; asunto: string; html: string; texto: string },
 ): Promise<boolean> {
+  // En local no hay llave de Resend: el correo se muestra en la consola.
+  if (!env.RESEND_API_KEY) {
+    console.log(`Correo para ${para}: ${asunto}
+${texto}`);
+    return true;
+  }
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },

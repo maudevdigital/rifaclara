@@ -12,6 +12,7 @@ import { organizadores } from "./organizadores";
 import { denuncias } from "./denuncias";
 import { procesarSellos } from "./registro";
 import { plus } from "./plus";
+import { admin, enviarRecordatorios } from "./correos-organizador";
 
 // Sin ruta pública: todo llega desde rifaclara-web por el service binding API,
 // que reenvía rifaclara.maudev.cl/api/* tal cual (cookies incluidas).
@@ -42,6 +43,7 @@ app.route("/organizadores", organizadores);
 app.route("/denuncias", denuncias);
 app.route("/sorteos", sorteos);
 app.route("/plus", plus);
+app.route("/admin", admin);
 app.route("/lista-espera", listaEspera);
 
 app.notFound((c) => c.json({ error: "No existe esa ruta de la API" }, 404));
@@ -56,6 +58,8 @@ export default {
     // Cerrar y sortear primero; después sellar los registros que ya quedaron firmes.
     ctx.waitUntil(vencerReservas(env.DB).then(() => procesarCierres(env.DB)).then(() => procesarSellos(env)));
     const hora = new Date(evento.scheduledTime);
+    // Recordatorios a organizadores, una vez al día a media mañana en Chile.
+    if (hora.getUTCHours() === 14 && hora.getUTCMinutes() < 10) ctx.waitUntil(enviarRecordatorios(env));
     if (hora.getUTCHours() === 7 && hora.getUTCMinutes() < 10) {
       ctx.waitUntil(Promise.all([borrarAntiguos(env.DB), limpiarAuth(env.DB)]));
     }

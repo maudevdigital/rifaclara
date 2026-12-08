@@ -26,7 +26,7 @@ export const esquemaDenuncia = z.object({
   sitio: z.string().max(0).optional(),
 });
 
-const esAdmin = (c: { env: CloudflareBindings; get: (k: "usuario") => { email: string } | null }) =>
+export const esAdmin = (c: { env: CloudflareBindings; get: (k: "usuario") => { email: string } | null }) =>
   !!c.env.ADMIN_CORREO && c.get("usuario")?.email === c.env.ADMIN_CORREO;
 
 export const denuncias = new Hono<Entorno>();
