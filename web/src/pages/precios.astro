@@ -1,16 +1,16 @@
 ---
-import { PLUS, TRAMOS } from "@rifaclara/shared";
+import { PLUS, TRAMOS, VENTAS_GRATIS } from "@rifaclara/shared";
 import Base from "../layouts/Base.astro";
 import { pesos } from "../lib/formato";
 
 // El precio más bajo de pago sale de la tabla, para no repetir montos a mano.
 const desde = pesos(TRAMOS.find((t) => t.precio > 0)!.precio);
 const preguntas = [
-  { p: "¿Cobran comisión por los números que vendo?", r: "No. El dinero de los números va directo a tu cuenta: los participantes te transfieren a ti. Rifa Clara cobra solo el pago único de la rifa, y hasta 100 números es gratis." },
-  { p: "¿Cuándo se paga?", r: "Al crear una rifa de más de 100 números. Queda lista pero sin publicar hasta que se confirme el pago; en ese momento se publica sola." },
+  { p: "¿Cobran comisión por los números que vendo?", r: `No. El dinero de los números va directo a tu cuenta: los participantes te transfieren a ti. Rifa Clara cobra solo Plus, cuando tu rifa ya vendió sus primeros ${VENTAS_GRATIS} números, o el pago único de las rifas grandes.` },
+  { p: "¿Cuándo se paga?", r: `En una rifa de hasta 100 números, solo si vende más de ${VENTAS_GRATIS}: desde ${VENTAS_GRATIS - 5} el panel te avisa, y al llegar a ${VENTAS_GRATIS} se pausan las reservas nuevas hasta que actives Plus. Lo ya reservado y pagado nunca se toca. Una rifa de más de 100 números se paga al crearla y se publica sola cuando se confirma el pago.` },
   { p: "¿Cómo se paga?", r: "Con Flow: Webpay, tarjetas de débito y crédito o transferencia." },
-  { p: "¿Qué incluye?", r: "Todo: página de la rifa, grilla de números, reservas, boletos, panel de pagos, cierre automático y sorteo verificable en vivo. El precio solo cambia según la cantidad de números." },
-  { p: "¿Qué es Plus?", r: `Un extra opcional de ${pesos(PLUS.precio)} por rifa, en un solo pago: la rifa aparece destacada en la portada, y sumas una imagen para estados con la grilla actualizada, la lista de compradores en Excel y un certificado del sorteo en PDF. Se activa desde el panel de la rifa, cuando quieras.` },
+  { p: "¿Qué incluye?", r: "Todo: página de la rifa, grilla de números, reservas, boletos, panel de pagos, cierre automático y sorteo verificable en vivo. El precio solo cambia según cuánto vende o cuántos números tiene." },
+  { p: "¿Qué es Plus?", r: `Un pago único de ${pesos(PLUS.precio)} por rifa: ventas sin límite, la rifa destacada en la portada, una imagen para estados con la grilla al día, la lista de compradores en Excel y un certificado del sorteo en PDF. Se activa desde el panel de la rifa, cuando quieras.` },
 ];
 const faq = {
   "@context": "https://schema.org",
@@ -19,13 +19,13 @@ const faq = {
 };
 ---
 <Base
-  title="Precios: rifa online gratis hasta 100 números | Rifa Clara"
-  description={`Crea tu rifa online gratis hasta 100 números. Rifas más grandes con un pago único desde ${desde}, sin comisión sobre lo que vendes.`}
+  title="Precios: crea tu rifa online gratis | Rifa Clara"
+  description={`Crea tu rifa online gratis: los primeros ${VENTAS_GRATIS} números vendidos no cuestan nada. Después, un solo pago de ${pesos(PLUS.precio)}. Rifas grandes desde ${desde}, sin comisión.`}
 >
   <script type="application/ld+json" slot="head" set:html={JSON.stringify(faq)} />
   <section class="grid gap-3 pt-4 pb-8">
     <h1 class="text-4xl font-semibold tracking-tight sm:text-5xl">Precios</h1>
-    <p class="max-w-[60ch] text-lg text-muted">Gratis hasta 100 números. Las rifas más grandes pagan una sola vez, según su tamaño. Sin comisión, sin suscripción.</p>
+    <p class="max-w-[60ch] text-lg text-muted">Crear tu rifa es gratis, y los primeros {VENTAS_GRATIS} números vendidos no cuestan nada. Si vende más, un solo pago de {pesos(PLUS.precio)}. Sin comisión, sin suscripción.</p>
   </section>
 
   <ul class="grid gap-3 sm:grid-cols-3">
@@ -33,7 +33,7 @@ const faq = {
       <li class:list={["grid content-start gap-2 rounded-2xl border p-5", i === 0 ? "border-accent bg-surface" : "border-line bg-surface"]}>
         <span class="text-sm text-muted">{i === 0 ? "Hasta" : `De ${(TRAMOS[i - 1]!.hasta + 1).toLocaleString("es-CL")} a`} {t.hasta.toLocaleString("es-CL")} números</span>
         <b class="font-mono text-3xl">{t.precio === 0 ? "Gratis" : pesos(t.precio)}</b>
-        <span class="text-xs text-muted">{t.precio === 0 ? "para siempre" : "pago único por rifa"}</span>
+        <span class="text-xs text-muted">{t.precio === 0 ? `hasta ${VENTAS_GRATIS} números vendidos; después, Plus` : "pago único, ventas sin límite"}</span>
       </li>
     ))}
   </ul>
@@ -52,8 +52,9 @@ const faq = {
 
   <section class="mt-6 grid gap-4 rounded-2xl border border-accent bg-surface p-6 sm:grid-cols-[1fr_auto] sm:items-center">
     <div class="grid gap-2">
-      <h2 class="text-xl font-semibold">Plus, para vender más <span class="text-base font-normal text-muted">· opcional, en cualquier rifa</span></h2>
+      <h2 class="text-xl font-semibold">Plus, cuando tu rifa ya está vendiendo</h2>
       <ul class="grid list-disc gap-1.5 pl-5 text-muted marker:text-accent sm:grid-cols-2">
+        <li>Ventas sin límite (sin Plus, hasta {VENTAS_GRATIS})</li>
         <li>Destacada en la portada de Rifa Clara</li>
         <li>Imagen para estados e historias con la grilla al día</li>
         <li>Lista de compradores en Excel</li>

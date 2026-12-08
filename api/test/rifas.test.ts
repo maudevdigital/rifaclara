@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { baseDeSlug, esquemaEdicion, esquemaNuevaRifa, numerosDeRifa, revisarEdicion } from "../src/rifas-esquema";
 import { aleatorio } from "../src/auth";
+import { tieneLimite } from "@rifaclara/shared";
 
 const enUnaSemana = Math.floor(Date.now() / 1000) + 7 * 86400;
 const valida = {
@@ -77,6 +78,15 @@ describe("editar rifa", () => {
   it("no anota en el registro público los datos de pago ni el WhatsApp", () => {
     const r = revisar({ mediosPago: "Cuenta RUT 98.765.432-1", whatsapp: "56987654321" }, true);
     expect("registro" in r && r.registro).toEqual({ mediosPago: "cambió", whatsapp: "cambió" });
+  });
+});
+
+describe("límite de ventas gratis", () => {
+  it("aplica solo a rifas gratis nuevas sin Plus", () => {
+    expect(tieneLimite({ plan: "gratis", plusEn: null, sinLimite: 0 })).toBe(true);
+    expect(tieneLimite({ plan: "gratis", plusEn: 1_700_000_000, sinLimite: 0 })).toBe(false);
+    expect(tieneLimite({ plan: "gratis", plusEn: null, sinLimite: 1 })).toBe(false);
+    expect(tieneLimite({ plan: "hasta-500", plusEn: null, sinLimite: 0 })).toBe(false);
   });
 });
 

@@ -2,17 +2,20 @@
 import Base from "../../layouts/Base.astro";
 import { apiServidor } from "../../lib/api-servidor";
 import { fechaChile, pesos } from "../../lib/formato";
+import { PLUS, VENTAS_GRATIS } from "@rifaclara/shared";
 
 export const prerender = false;
 
 interface ResumenRifa {
   id: string; slug: string; titulo: string; estado: string; cierreEn: number;
-  desde: number; hasta: number; precio: number; pagados: number; reservados: number;
+  desde: number; hasta: number; precio: number; pagados: number; reservados: number; sinLimite: number;
 }
 const yo = await apiServidor<{ usuario: { email: string; nombre: string | null; alias: string }; admin: boolean }>(Astro.request, "/api/yo");
 if (!yo.datos) return Astro.redirect("/ingresar");
 const { datos } = await apiServidor<{ rifas: ResumenRifa[] }>(Astro.request, "/api/rifas");
 const lista = datos?.rifas ?? [];
+// Novedades de diciembre de 2026: solo para quien ya tenía rifas antes del límite de ventas gratis.
+const verNovedades = lista.some((r) => r.sinLimite);
 const etiquetas: Record<string, [string, string]> = {
   pago_pendiente: ["Falta pagar", "bg-pick text-pick-ink"],
   abierta: ["Abierta", "bg-ok-soft text-ok"],
@@ -34,6 +37,18 @@ const etiquetas: Record<string, [string, string]> = {
       </div>
       <a href="/panel/nueva" class="rounded-xl bg-accent px-6 py-3 font-semibold text-accent-ink hover:brightness-110">Crear rifa</a>
     </div>
+
+    {verNovedades && (
+      <aside data-novedades hidden class="grid gap-3 rounded-2xl border border-accent bg-surface p-5">
+        <b class="text-lg">Novedades en Rifa Clara</b>
+        <ul class="grid gap-2 text-sm leading-relaxed">
+          <li>✏️ <b>Ahora puedes editar tu rifa:</b> nombre, descripción, fecha, datos de pago y más. Si todavía no vende, también premios, precio y números. Y puedes cancelar las que creaste por error.</li>
+          <li>⭐ <b>Nuevo Plus ({pesos(PLUS.precio)} por rifa):</b> imagen para tus estados con la grilla al día, lista de compradores en Excel, certificado del sorteo en PDF y tu rifa destacada en la portada.</li>
+          <li>📌 <b>Cambio para las rifas nuevas:</b> son gratis hasta {VENTAS_GRATIS} números vendidos; para vender más se activa Plus. <b>Tus rifas actuales siguen igual que siempre, sin límite.</b></li>
+        </ul>
+        <button data-cerrar-novedades type="button" class="justify-self-start rounded-lg bg-accent px-5 py-2 text-sm font-semibold text-accent-ink">Entendido</button>
+      </aside>
+    )}
 
     <form data-perfil class="grid gap-3 rounded-2xl border border-line bg-surface p-5" novalidate>
       <div class="grid gap-1">
@@ -79,6 +94,14 @@ const etiquetas: Record<string, [string, string]> = {
 </Base>
 
 <script>
+  // Novedades: se muestran hasta que la persona toca "Entendido".
+  const novedades = document.querySelector<HTMLElement>("[data-novedades]");
+  if (novedades && !localStorage.getItem("novedades-2026-12")) novedades.hidden = false;
+  novedades?.querySelector("[data-cerrar-novedades]")?.addEventListener("click", () => {
+    localStorage.setItem("novedades-2026-12", "1");
+    novedades.hidden = true;
+  });
+
   document.querySelector("[data-salir]")?.addEventListener("click", async () => {
     await fetch("/api/auth/salir", { method: "POST" });
     location.href = "/";

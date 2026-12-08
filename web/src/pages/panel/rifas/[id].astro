@@ -3,7 +3,7 @@ import Base from "../../../layouts/Base.astro";
 import { apiServidor } from "../../../lib/api-servidor";
 import { fechaChile, pesos } from "../../../lib/formato";
 import { nombrePremio } from "../../../lib/sorteo-remoto";
-import { tramoPara } from "@rifaclara/shared";
+import { AVISO_VENTAS, tramoPara, VENTAS_GRATIS } from "@rifaclara/shared";
 import PanelPlus from "../../../components/PanelPlus.astro";
 
 export const prerender = false;
@@ -13,7 +13,7 @@ interface Reserva {
   estado: "pendiente" | "pagada" | "vencida" | "liberada"; venceEn: number; creadoEn: number; pagadaEn: number | null;
 }
 interface Datos {
-  rifa: { id: string; slug: string; titulo: string; estado: string; precio: number; desde: number; hasta: number; cierreEn: number; zonaHoraria: string; premios: string[]; foto: string | null; og: string | null; pagado: number; conVentas: boolean; plus: boolean; organizador: string | null };
+  rifa: { id: string; slug: string; titulo: string; estado: string; precio: number; desde: number; hasta: number; cierreEn: number; zonaHoraria: string; premios: string[]; foto: string | null; og: string | null; pagado: number; conVentas: boolean; plus: boolean; organizador: string | null; cupoGratis: number | null };
   sorteo: { id: string; estado: string; ronda: number; momento: number; numerosEnSorteo: number; huella: string } | null;
   ganadores: { premio: number; numero: string; nombre: string | null; telefono: string | null; codigo: string | null }[];
   reservas: Reserva[];
@@ -60,6 +60,13 @@ const whatsapp = (x: Reserva) =>
           {(r.estado === "abierta" || r.estado === "pago_pendiente") && <> · <a class="font-semibold text-accent underline" href={`/panel/rifas/${r.id}/editar`}>editar rifa</a></>}</p>
       </div>
 
+      {r.estado === "abierta" && r.cupoGratis !== null && r.cupoGratis <= VENTAS_GRATIS - AVISO_VENTAS && (
+        <a href="#plus" class="rounded-xl bg-pick px-4 py-3 text-sm font-semibold text-pick-ink hover:brightness-95">
+          {r.cupoGratis === 0
+            ? `Tu rifa llegó a ${VENTAS_GRATIS} números y está pausada para reservas nuevas. Actívala para seguir vendiendo →`
+            : `🎉 Llevas ${VENTAS_GRATIS - r.cupoGratis} de ${VENTAS_GRATIS} números gratis. Mira cómo seguir vendiendo sin límite →`}
+        </a>
+      )}
       {pago && avisosPago[pago] && (
         <p class:list={["rounded-xl px-4 py-3 text-sm font-semibold", avisosPago[pago][1]]}>{avisosPago[pago][0]}</p>
       )}

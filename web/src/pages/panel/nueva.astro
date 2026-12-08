@@ -2,6 +2,8 @@
 import Base from "../../layouts/Base.astro";
 import FormularioRifa from "../../components/FormularioRifa.astro";
 import { apiServidor } from "../../lib/api-servidor";
+import { pesos } from "../../lib/formato";
+import { PLUS, VENTAS_GRATIS } from "@rifaclara/shared";
 
 export const prerender = false;
 
@@ -13,7 +15,7 @@ if (!yo.datos) return Astro.redirect("/ingresar");
     <div class="grid gap-1">
       <a href="/panel" class="text-sm text-muted hover:text-ink">← Mis rifas</a>
       <h1 class="text-4xl font-semibold tracking-tight">Crear rifa</h1>
-      <p class="text-muted">Gratis hasta 100 números. Las más grandes tienen un pago único, sin comisión: <a class="text-accent underline" href="/precios">ver precios</a>. Puedes corregir todo después de publicarla.</p>
+      <p class="text-muted">Crearla es gratis y los primeros {VENTAS_GRATIS} números vendidos no cuestan nada; con Plus ({pesos(PLUS.precio)}, un solo pago) vendes sin límite. Sin comisión: <a class="text-accent underline" href="/precios">ver precios</a>. Puedes corregir todo después de publicarla.</p>
     </div>
     <FormularioRifa />
   </section>

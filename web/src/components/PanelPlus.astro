@@ -3,13 +3,15 @@
  * Opciones de Plus en el panel de una rifa. Sin Plus, cualquier opción abre el
  * modal de pago; al volver de Flow se ejecuta sola la opción que se eligió.
  */
-import { PLUS } from "@rifaclara/shared";
+import { AVISO_VENTAS, PLUS, VENTAS_GRATIS } from "@rifaclara/shared";
 import { pesos } from "../lib/formato";
 
 interface Props {
   rifa: {
     id: string; slug: string; titulo: string; estado: string; precio: number; desde: number; hasta: number;
     cierreEn: number; zonaHoraria: string; premios: string[]; foto: string | null; plus: boolean; organizador: string | null;
+    /** Números que todavía puede recibir gratis; null si no tiene límite. */
+    cupoGratis: number | null;
   };
   tomados: string[];
   sorteo: { id: string; ronda: number; momento: number; numerosEnSorteo: number; huella: string } | null;
@@ -19,6 +21,11 @@ const { rifa: r, tomados, sorteo, ganadores } = Astro.props;
 const abierta = r.estado === "abierta";
 const conResultado = ganadores.length > 0 && !!sorteo;
 const plusUrl = Astro.url.searchParams.get("plus");
+// Límite de ventas gratis: cuántos lleva y si ya hay que avisar.
+const limitada = r.cupoGratis !== null;
+const usados = limitada ? VENTAS_GRATIS - r.cupoGratis! : 0;
+const pausada = limitada && r.cupoGratis === 0;
+const avisarLimite = limitada && abierta && usados >= AVISO_VENTAS;
 const avisos: Record<string, [string, string]> = {
   pagado: ["¡Plus activado! Ya puedes usar todas las opciones de esta rifa.", "bg-ok-soft text-ok"],
   pendiente: ["Flow todavía no confirma el pago de Plus. Recarga esta página en un minuto.", "bg-pick text-pick-ink"],
@@ -37,6 +44,11 @@ const datos = JSON.stringify({
   } : null,
 });
 const opciones = [
+  ...(limitada || r.plus ? [{
+    accion: "vender", icono: "🚀", titulo: "Ventas sin límite",
+    texto: `Una rifa gratis recibe hasta ${VENTAS_GRATIS} números reservados o vendidos. Con Plus, todos los que quieras.`,
+    estado: r.plus ? "Activo: tu rifa vende sin límite." : null,
+  }] : []),
   {
     accion: "destacar", icono: "⭐", titulo: "Destacada en Rifa Clara",
     texto: "Tu rifa aparece en la portada, donde llegan quienes buscan rifas.",
@@ -59,15 +71,24 @@ const opciones = [
   },
 ];
 ---
-<section data-plus={datos} class="grid gap-4 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+<section id="plus" data-plus={datos} class="grid scroll-mt-6 gap-4 rounded-2xl border border-line bg-surface p-5 sm:p-6">
   {plusUrl && avisos[plusUrl] && <p class:list={["rounded-xl px-4 py-3 text-sm font-semibold", avisos[plusUrl][1]]}>{avisos[plusUrl][0]}</p>}
+  {avisarLimite && (
+    <div class="grid gap-3 rounded-xl bg-pick p-4 text-pick-ink sm:grid-cols-[1fr_auto] sm:items-center">
+      <p>{pausada
+        ? <><b>Tu rifa llegó a {VENTAS_GRATIS} números y está pausada para reservas nuevas.</b> Lo ya reservado y pagado sigue igual. Activa Plus para seguir vendiendo.</>
+        : <><b>🎉 Tu rifa está funcionando: llevas {usados} de {VENTAS_GRATIS} números gratis.</b> Al llegar a {VENTAS_GRATIS} se pausan las reservas nuevas. Con Plus sigues vendiendo sin límite.</>}</p>
+      <button type="button" data-plus-accion="vender" class="justify-self-start rounded-xl bg-ink px-5 py-2.5 font-semibold text-bg hover:brightness-110">Seguir vendiendo · {pesos(PLUS.precio)}</button>
+    </div>
+  )}
+  {limitada && !avisarLimite && abierta && <p class="text-sm text-muted">Plan gratis: {usados} de {VENTAS_GRATIS} números reservados o vendidos.</p>}
   <div class="flex flex-wrap items-baseline justify-between gap-2">
     <h2 class="text-xl font-semibold">Rifa Clara Plus {r.plus && <span class="ml-1 rounded-full bg-ok-soft px-2.5 py-0.5 align-middle text-xs font-semibold text-ok">Activo</span>}</h2>
     {!r.plus && <span class="text-sm text-muted">{pesos(PLUS.precio)} por rifa · pago único</span>}
   </div>
   <div class="grid gap-3 sm:grid-cols-2">
     {opciones.map((o) => {
-      const deshabilitada = r.plus && (o.accion === "destacar" || (o.accion === "certificado" && !conResultado));
+      const deshabilitada = r.plus && (o.accion === "destacar" || o.accion === "vender" || (o.accion === "certificado" && !conResultado));
       return (
         <button type="button" data-plus-accion={o.accion} disabled={deshabilitada}
           class="grid content-start gap-1.5 rounded-xl border border-line bg-bg p-4 text-left transition enabled:hover:border-accent enabled:hover:shadow-sm disabled:cursor-default">
@@ -184,7 +205,7 @@ const opciones = [
     const pendiente = localStorage.getItem(clave);
     if (d.plus && pendiente) {
       localStorage.removeItem(clave);
-      if (pendiente !== "destacar" && !(pendiente === "certificado" && !d.certificado)) ejecutar(pendiente);
+      if (pendiente !== "destacar" && pendiente !== "vender" && !(pendiente === "certificado" && !d.certificado)) ejecutar(pendiente);
     }
   }
 </script>

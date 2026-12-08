@@ -4,7 +4,7 @@ import type { Entorno } from "./auth";
 import { requiereUsuario } from "./auth";
 import { eventoRifa } from "./eventos";
 import { generarId } from "./lista";
-import { sha256 } from "@rifaclara/shared";
+import { sha256, tieneLimite, VENTAS_GRATIS } from "@rifaclara/shared";
 import { avanzarRifa } from "./cierre";
 import { resolverSorteo } from "./sorteos";
 
@@ -30,6 +30,22 @@ export const esquemaReserva = z.object({
 interface Rifa {
   id: string; titulo: string; slug: string; usuario_id: string; desde: number; hasta: number; precio: number;
   estado: string; cierre_en: number; horas_reserva: number; max_por_persona: number;
+  plan: string; plus_en: number | null; sin_limite: number;
+}
+
+/** Números tomados (reservados o pagados) de una rifa. */
+export async function numerosTomados(db: D1Database, rifaId: string): Promise<number> {
+  const fila = await db.prepare(
+    `SELECT COUNT(*) AS n FROM numeros n JOIN reservas s ON s.codigo = n.reserva_codigo
+     WHERE n.rifa_id = ? AND s.estado IN ('pendiente', 'pagada')`,
+  ).bind(rifaId).first<{ n: number }>();
+  return fila?.n ?? 0;
+}
+
+/** Cuántos números más puede recibir una rifa gratis, o null si no tiene límite. */
+export async function cupoGratis(db: D1Database, r: Pick<Rifa, "id" | "plan" | "plus_en" | "sin_limite">): Promise<number | null> {
+  if (!tieneLimite({ plan: r.plan, plusEn: r.plus_en, sinLimite: r.sin_limite })) return null;
+  return Math.max(VENTAS_GRATIS - (await numerosTomados(db, r.id)), 0);
 }
 
 /**
@@ -82,6 +98,16 @@ reservas.post("/rifa/:slug", async (c) => {
   ).bind(r.id, telefono).first<{ n: number }>();
   if ((previos?.n ?? 0) + numeros.length > r.max_por_persona) {
     return c.json({ error: `Cada persona puede tener hasta ${r.max_por_persona} números en esta rifa.` }, 400);
+  }
+  // Límite de las rifas gratis: es blando (dos reservas simultáneas pueden pasarlo
+  // por poco), pero nunca quita números a nadie: solo frena reservas nuevas.
+  const cupo = await cupoGratis(c.env.DB, r);
+  if (cupo !== null && numeros.length > cupo) {
+    return c.json({
+      error: cupo === 0
+        ? "Esta rifa no está recibiendo reservas nuevas por ahora. Escríbele a quien la organiza."
+        : `Por ahora esta rifa puede recibir solo ${cupo === 1 ? "1 número más" : `${cupo} números más`}.`,
+    }, 409);
   }
 
   const codigo = generarId(10);

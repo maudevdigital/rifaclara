@@ -9,7 +9,7 @@ export const prerender = false;
 interface RifaPublica {
   slug: string; titulo: string; descripcion: string | null; premios: string[]; precio: number; moneda: string;
   desde: number; hasta: number; cierreEn: number; zonaHoraria: string; estado: string;
-  horasReserva: number; maxPorPersona: number; sorteoId: string | null; foto: string | null; og: string | null;
+  horasReserva: number; maxPorPersona: number; sorteoId: string | null; foto: string | null; og: string | null; pausada: boolean;
   organizador: { alias: string; nombre: string | null; desde: number; publicadas: number; sorteadas: number; canceladas: number } | null;
   tomados: { n: string; e: "p" | "r" }[];
   resultado: {
@@ -28,6 +28,8 @@ const reservados = r?.tomados.filter((t) => t.e === "r").length ?? 0;
 const titulo = r ? (/^rifa\b/i.test(r.titulo) ? r.titulo : `Rifa ${r.titulo}`) : "Rifa no encontrada";
 const nueva = Astro.url.searchParams.has("nueva");
 const abierta = r?.estado === "abierta" && Date.now() / 1000 < r.cierreEn;
+// Pausada: llegó al límite de ventas gratis. Se ve la grilla, pero no se reserva.
+const vende = abierta && !r?.pausada;
 const base = "grid aspect-square place-items-center rounded-md border font-mono text-[11px] sm:text-xs";
 const clases = {
   libre: `${base} border-line bg-surface text-ink`,
@@ -139,19 +141,20 @@ const motivos = [
             <span><i class="mr-1 inline-block size-2.5 rounded-sm bg-pick align-middle"></i>Tu elección</span>
             <span><i class="mr-1 inline-block size-2.5 rounded-sm border border-dashed border-muted align-middle"></i>Reservado (<span data-reservados>{reservados}</span>)</span>
             <span><i class="mr-1 inline-block size-2.5 rounded-sm bg-sold align-middle"></i>Vendido (<span data-vendidos>{pagados}</span>)</span>
-            {abierta && (
+            {vende && (
               <span data-en-vivo hidden class="ml-auto inline-flex items-center gap-1.5 font-mono text-ok" title="La grilla se actualiza sola cuando alguien reserva">
                 <i class="relative inline-flex size-2"><i class="absolute inline-flex size-full rounded-full bg-ok opacity-60 motion-safe:animate-ping"></i><i class="relative inline-flex size-2 rounded-full bg-ok"></i></i>En vivo
               </span>
             )}
           </div>
-          {abierta && <p class="text-sm text-muted">Toca los números que quieres. Puedes elegir hasta {r.maxPorPersona}.</p>}
+          {abierta && !vende && <p class="rounded-lg bg-pick px-3 py-2 text-sm text-pick-ink">Por ahora esta rifa no está recibiendo reservas nuevas. Si quieres un número, escríbele a quien la organiza.</p>}
+          {vende && <p class="text-sm text-muted">Toca los números que quieres. Puedes elegir hasta {r.maxPorPersona}.</p>}
           <div data-grilla data-clase-libre={clases.elegible} data-clase-r={clases.r} data-clase-p={clases.p}
             class:list={["grid grid-cols-10 gap-1 sm:gap-1.5", numeros.length > 200 && "md:grid-cols-20"]} aria-label="Números de la rifa">
             {numeros.map((n) => {
               const e = estados.get(n);
               // Abierta: todos son botones para que la grilla en vivo pueda bloquear o liberar cualquiera.
-              return abierta ? (
+              return vende ? (
                 <button type="button" data-numero={n} data-estado={e ?? "libre"} disabled={!!e} aria-pressed="false"
                   aria-label={etiqueta(n, e)} class={e ? clases[e] : clases.elegible}>{n}</button>
               ) : (
@@ -160,8 +163,7 @@ const motivos = [
             })}
           </div>
           <p data-aviso hidden class="text-sm text-danger"></p>
-
-          {abierta ? (
+          {vende ? (
             <>
               <div data-barra hidden class="sticky bottom-3 z-10 grid gap-2 rounded-xl bg-ink p-3 text-bg shadow-lg sm:flex sm:items-center sm:justify-between">
                 <span data-resumen class="font-mono text-sm"></span>
@@ -181,7 +183,7 @@ const motivos = [
                 <p data-mensaje aria-live="polite" class="min-h-5 text-sm"></p>
               </form>
             </>
-          ) : (
+          ) : abierta ? null : (
             <p class="rounded-lg bg-salvia px-3 py-2 text-sm">Las reservas de esta rifa están cerradas.</p>
           )}
           <div data-mis-boletos hidden class="flex flex-wrap items-baseline gap-3 border-t border-line pt-3 text-sm"><span class="text-muted">Tus boletos:</span></div>

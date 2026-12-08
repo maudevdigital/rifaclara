@@ -5,7 +5,7 @@ import { eventoRifa } from "./eventos";
 import { generarId } from "./lista";
 import { baseDeSlug, esquemaEdicion, esquemaNuevaRifa, revisarEdicion, type EdicionRifa } from "./rifas-esquema";
 import { pagadoPorPublicacion } from "./pagos";
-import { mostrarCodigo, vencerReservas } from "./reservas";
+import { cupoGratis, mostrarCodigo, vencerReservas } from "./reservas";
 import { avanzarRifa } from "./cierre";
 import { resolverSorteo } from "./sorteos";
 import { resumenOrganizador } from "./organizadores";
@@ -37,6 +37,8 @@ interface FilaRifa {
   creado_en: number;
   actualizado_en: number;
   plus_en: number | null;
+  plan: string;
+  sin_limite: number;
 }
 
 /** Ruta pública de una imagen guardada en R2 (la sirve la web en /fotos/*). */
@@ -154,7 +156,7 @@ rifas.post("/:id/cancelar", requiereUsuario, async (c) => {
 /** Rifas del organizador, con cuántos números hay pagados y reservados. */
 rifas.get("/", requiereUsuario, async (c) => {
   const { results } = await c.env.DB.prepare(
-    `SELECT r.id, r.slug, r.titulo, r.estado, r.cierre_en AS cierreEn, r.desde, r.hasta, r.precio, r.foto,
+    `SELECT r.id, r.slug, r.titulo, r.estado, r.cierre_en AS cierreEn, r.desde, r.hasta, r.precio, r.foto, r.sin_limite AS sinLimite,
        COALESCE(SUM(CASE WHEN s.estado = 'pagada' THEN 1 ELSE 0 END), 0) AS pagados,
        COALESCE(SUM(CASE WHEN s.estado = 'pendiente' THEN 1 ELSE 0 END), 0) AS reservados
      FROM rifas r
@@ -197,6 +199,7 @@ rifas.get("/:id/reservas", requiereUsuario, async (c) => {
       foto: urlFoto(r.foto), og: urlFoto(r.og), pagado: await pagadoPorPublicacion(c.env.DB, r.id),
       conVentas: results.some((x) => x.estado === "pendiente" || x.estado === "pagada"),
       plus: !!r.plus_en, organizador: (await resumenOrganizador(c.env.DB, r.usuario_id))?.nombre ?? null,
+      cupoGratis: await cupoGratis(c.env.DB, r),
     },
     sorteo: s && { id: s.id, estado: s.estado, ronda: s.ronda, momento: s.momento, numerosEnSorteo: s.lista.length, huella: s.huella },
     ganadores,
@@ -327,6 +330,8 @@ rifas.get("/publica/:slug", async (c) => {
     sorteoId: r.sorteo_id,
     foto: urlFoto(r.foto),
     og: urlFoto(r.og),
+    // Sin cupo gratis: la rifa no recibe reservas nuevas hasta que activen Plus.
+    pausada: (await cupoGratis(c.env.DB, r)) === 0,
     organizador: await resumenOrganizador(c.env.DB, r.usuario_id),
     tomados,
     resultado: s && {
