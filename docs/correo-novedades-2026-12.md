@@ -31,10 +31,9 @@ no cambian: siguen gratis y sin límite, como cuando las creaste.**
 
 Todo está en tu panel: https://rifaclara.maudev.cl/panel
 
-Si algo no te funciona o se te ocurre qué falta, responde este correo. Lo leo yo.
+Si algo no te funciona o se te ocurre qué falta, responde este correo. Lo leemos todos.
 
-Lucas
-Rifa Clara
+Maudev · Rifa Clara
 
 ---
 
@@ -45,4 +44,4 @@ Rifa Clara
 - "Responde este correo": las respuestas a `rifas@maudev.cl` deben llegar a algún
   buzón. Si no hay ruta de Email Routing para esa dirección, agregar
   `reply_to: contacto@maudev.cl` (ya llega a maudevchile@gmail.com).
-- Firmar con el nombre real da confianza en un servicio chico; cambiar si prefieres otra firma.
+- Firma: "Maudev · Rifa Clara" (decidido).
