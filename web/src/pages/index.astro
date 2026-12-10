@@ -1,7 +1,7 @@
 ---
 import Icono from "../components/Icono.astro";
 import { getCollection } from "astro:content";
-import { PLUS, TRAMOS, VENTAS_GRATIS } from "@rifaclara/shared";
+import { MAX_NUMEROS_RIFA, PLUS_TRAMOS, VENTAS_GRATIS } from "@rifaclara/shared";
 import Base from "../layouts/Base.astro";
 import CrearRifa from "../components/CrearRifa.astro";
 import RifaEjemplo from "../components/RifaEjemplo.astro";
@@ -34,9 +34,9 @@ const comparacion = [
 ];
 
 const preguntas = [
-  { p: "¿Crear una rifa online es gratis?", r: `Sí. Crear y publicar tu rifa es gratis, y los primeros ${VENTAS_GRATIS} números reservados o vendidos no cuestan nada. Si tu rifa vende más, activas Plus por ${pesos(PLUS.precio)}, un solo pago, y sigues sin límite. Las rifas de 101 a 2.000 números tienen un pago único según su tamaño. Nunca cobramos comisión sobre lo que vendes.` },
+  { p: "¿Crear una rifa online es gratis?", r: `Sí. Crear y publicar tu rifa es gratis, y los primeros ${VENTAS_GRATIS} números reservados o vendidos no cuestan nada. Si tu rifa vende más, activas Plus, un solo pago según su tamaño: ${pesos(PLUS_TRAMOS[0].precio)} hasta ${PLUS_TRAMOS[0].hasta} números y ${pesos(PLUS_TRAMOS[1].precio)} hasta ${MAX_NUMEROS_RIFA.toLocaleString("es-CL")}. Nunca cobramos comisión sobre lo que vendes.` },
   { p: "¿Cómo sé que el sorteo es limpio?", r: "Al cierre, la lista de números pagados queda sellada con una huella SHA-256 y se fija una ronda futura de drand, un número aleatorio público que nadie conoce antes. El ganador sale de un cálculo que cualquiera puede repetir desde el comprobante del sorteo." },
-  { p: "¿Rifa Clara recibe el dinero de los números?", r: "No. Quienes compran te transfieren directo a tu cuenta y tú marcas los pagos en el panel. Rifa Clara solo cobra Plus, cuando tu rifa ya está vendiendo, o el pago único de las rifas de más de 100 números." },
+  { p: "¿Rifa Clara recibe el dinero de los números?", r: "No. Quienes compran te transfieren directo a tu cuenta y tú marcas los pagos en el panel. Rifa Clara solo cobra Plus, un pago único cuando tu rifa ya está vendiendo." },
   { p: "¿Quienes compran necesitan crear una cuenta?", r: "No. Eligen sus números, dejan su nombre y WhatsApp y reciben un boleto con un código para pagar y seguir su reserva." },
   { p: "¿Qué pasa con los números reservados que no se pagan?", r: "Se liberan solos cuando vence el plazo que tú elegiste, y al cierre solo participan en el sorteo los números pagados." },
   { p: "¿Puedo hacer una rifa en Chile?", r: "La ley reserva la organización de rifas a entidades sin fines de lucro con autorización previa, como bomberos, clubes o fundaciones. Al crear tu rifa declaras que cuentas con los permisos que correspondan. Si tienes dudas sobre tu caso, consulta con un abogado." },
@@ -62,7 +62,10 @@ const jsonLd = [
     operatingSystem: "Web",
     inLanguage: "es-CL",
     description: "Plataforma para crear rifas online con grilla de números, reservas, control de pagos y sorteo verificable.",
-    offers: TRAMOS.map((t) => ({ "@type": "Offer", price: String(t.precio), priceCurrency: "CLP", description: `Rifa de hasta ${t.hasta} números` })),
+    offers: [
+      { "@type": "Offer", price: "0", priceCurrency: "CLP", description: `Rifa gratis, con hasta ${VENTAS_GRATIS} números reservados` },
+      ...PLUS_TRAMOS.map((t) => ({ "@type": "Offer", price: String(t.precio), priceCurrency: "CLP", description: `Plus para una rifa de hasta ${t.hasta} números: ventas sin límite` })),
+    ],
   },
   {
     "@context": "https://schema.org",
@@ -179,15 +182,20 @@ const jsonLd = [
       <a href="/precios" class="text-sm font-semibold text-accent underline underline-offset-2">Ver detalle de precios</a>
     </div>
     <ul class="grid gap-3 sm:grid-cols-3">
-      {TRAMOS.map((t, i) => (
+      <li class="grid gap-1 rounded-2xl border border-line bg-surface p-5">
+        <span class="text-sm text-muted">Cualquier rifa, hasta {MAX_NUMEROS_RIFA.toLocaleString("es-CL")} números</span>
+        <b class="font-mono text-3xl">Gratis</b>
+        <span class="text-xs text-muted">los primeros {VENTAS_GRATIS} números reservados</span>
+      </li>
+      {PLUS_TRAMOS.map((t, i) => (
         <li class="grid gap-1 rounded-2xl border border-line bg-surface p-5">
-          <span class="text-sm text-muted">{i === 0 ? "Hasta" : `De ${(TRAMOS[i - 1]!.hasta + 1).toLocaleString("es-CL")} a`} {t.hasta.toLocaleString("es-CL")} números</span>
-          <b class="font-mono text-3xl">{t.precio === 0 ? "Gratis" : pesos(t.precio)}</b>
-          <span class="text-xs text-muted">{t.precio === 0 ? `hasta ${VENTAS_GRATIS} números reservados` : "pago único, ventas sin límite"}</span>
+          <span class="text-sm text-muted">Plus · rifa {i === 0 ? "de hasta" : `de ${(PLUS_TRAMOS[i - 1]!.hasta + 1).toLocaleString("es-CL")} a`} {t.hasta.toLocaleString("es-CL")} números</span>
+          <b class="font-mono text-3xl">{pesos(t.precio)}</b>
+          <span class="text-xs text-muted">un solo pago, ventas sin límite</span>
         </li>
       ))}
     </ul>
-    <p class="text-sm text-muted"><b class="text-ink">Plus, {pesos(PLUS.precio)} por rifa:</b> ventas sin límite, destacada en la portada, imagen para estados, lista de compradores en Excel y certificado del sorteo. Se activa desde el panel cuando tu rifa ya está vendiendo.</p>
+    <p class="text-sm text-muted"><b class="text-ink">Plus</b> se activa desde el panel cuando tu rifa ya está vendiendo: ventas sin límite, destacada en la portada, imagen para estados, lista de compradores en Excel y certificado del sorteo. Nunca cobramos comisión.</p>
   </section>
 
   <section class="grid gap-6 py-14">

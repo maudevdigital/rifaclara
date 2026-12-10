@@ -4,7 +4,7 @@ import Icono from "./Icono.astro";
  * Opciones de Plus en el panel de una rifa. Sin Plus, cualquier opción abre el
  * modal de pago; al volver de Flow se ejecuta sola la opción que se eligió.
  */
-import { AVISO_VENTAS, PLUS, VENTAS_GRATIS } from "@rifaclara/shared";
+import { AVISO_VENTAS, PLUS, plusPara, VENTAS_GRATIS } from "@rifaclara/shared";
 import { pesos } from "../lib/formato";
 
 interface Props {
@@ -20,6 +20,8 @@ interface Props {
 }
 const { rifa: r, tomados, sorteo, ganadores } = Astro.props;
 const abierta = r.estado === "abierta";
+// Plus cuesta según el tamaño de la rifa.
+const precioPlus = pesos((plusPara(r.hasta - r.desde + 1) ?? PLUS).precio);
 const conResultado = ganadores.length > 0 && !!sorteo;
 const plusUrl = Astro.url.searchParams.get("plus");
 // Límite de ventas gratis: cuántos lleva y si ya hay que avisar.
@@ -79,13 +81,13 @@ const opciones = [
       <p>{pausada
         ? <><b>Tu rifa llegó a {VENTAS_GRATIS} números y está pausada para reservas nuevas.</b> Lo ya reservado y pagado sigue igual. Activa Plus para seguir vendiendo.</>
         : <><b>Llevas {usados} de {VENTAS_GRATIS} números gratis.</b> Al llegar a {VENTAS_GRATIS}, la rifa deja de recibir reservas nuevas. Con Plus sigue vendiendo hasta completar la grilla.</>}</p>
-      <button type="button" data-plus-accion="vender" class="justify-self-start rounded-xl bg-ink px-5 py-2.5 font-semibold text-bg hover:brightness-110">Seguir vendiendo · {pesos(PLUS.precio)}</button>
+      <button type="button" data-plus-accion="vender" class="justify-self-start rounded-xl bg-ink px-5 py-2.5 font-semibold text-bg hover:brightness-110">Seguir vendiendo · {precioPlus}</button>
     </div>
   )}
   {limitada && !avisarLimite && abierta && <p class="text-sm text-muted">Plan gratis: {usados} de {VENTAS_GRATIS} números reservados o vendidos.</p>}
   <div class="flex flex-wrap items-baseline justify-between gap-2">
     <h2 class="text-xl font-semibold">Rifa Clara Plus {r.plus && <span class="ml-1 rounded-full bg-ok-soft px-2.5 py-0.5 align-middle text-xs font-semibold text-ok">Activo</span>}</h2>
-    {!r.plus && <span class="text-sm text-muted">{pesos(PLUS.precio)} por rifa · pago único</span>}
+    {!r.plus && <span class="text-sm text-muted">{precioPlus} para esta rifa · pago único</span>}
   </div>
   <div class="grid gap-3 sm:grid-cols-2">
     {opciones.map((o) => {
@@ -95,7 +97,7 @@ const opciones = [
           class="grid content-start gap-1.5 rounded-xl border border-line bg-bg p-4 text-left transition enabled:hover:border-accent enabled:hover:shadow-sm disabled:cursor-default">
           <span class="flex items-center gap-2.5 font-semibold"><span class="grid size-8 shrink-0 place-items-center rounded-lg bg-salvia text-accent"><Icono nombre={o.icono} class="size-[18px]" /></span>{o.titulo}</span>
           <span class="text-sm text-muted">{o.texto}</span>
-          <span class:list={["text-sm font-semibold", r.plus ? "text-ok" : "text-accent"]}>{o.estado ?? `Activar con Plus · ${pesos(PLUS.precio)}`}</span>
+          <span class:list={["text-sm font-semibold", r.plus ? "text-ok" : "text-accent"]}>{o.estado ?? `Activar con Plus · ${precioPlus}`}</span>
         </button>
       );
     })}
@@ -110,11 +112,11 @@ const opciones = [
         <h2 class="text-2xl font-semibold">Activa Plus en esta rifa</h2>
         <button data-plus-cerrar type="button" aria-label="Cerrar" class="rounded-lg px-2 text-2xl leading-none text-muted hover:text-ink">×</button>
       </div>
-      <p class="text-muted">Un solo pago de <b class="text-ink">{pesos(PLUS.precio)}</b> para «{r.titulo}». Sin comisión sobre lo que vendas.</p>
+      <p class="text-muted">Un solo pago de <b class="text-ink">{precioPlus}</b> para «{r.titulo}». Sin comisión sobre lo que vendas.</p>
       <ul class="grid gap-2 text-sm">
         {opciones.map((o) => <li class="flex gap-2"><Icono nombre="check" class="mt-0.5 size-4 text-ok" /><span><b>{o.titulo}.</b> <span class="text-muted">{o.texto}</span></span></li>)}
       </ul>
-      <button data-plus-pagar type="button" class="rounded-xl bg-accent px-6 py-3.5 font-semibold text-accent-ink hover:brightness-110 disabled:opacity-60">Pagar {pesos(PLUS.precio)} con Flow</button>
+      <button data-plus-pagar type="button" class="rounded-xl bg-accent px-6 py-3.5 font-semibold text-accent-ink hover:brightness-110 disabled:opacity-60">Pagar {precioPlus} con Flow</button>
       <p class="text-center text-xs text-muted">Webpay, tarjetas y transferencia. Al volver, se abre sola la opción que elegiste.</p>
       <p data-plus-error aria-live="polite" class="min-h-5 text-sm text-danger"></p>
     </div>

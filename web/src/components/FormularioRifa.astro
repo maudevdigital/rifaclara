@@ -107,7 +107,7 @@ const json = edicion ? JSON.stringify(edicion) : "";
 </form>
 
 <script>
-  import { tramoPara, VENTAS_GRATIS } from "@rifaclara/shared";
+  import { MAX_NUMEROS_RIFA, plusPara, VENTAS_GRATIS } from "@rifaclara/shared";
   import { achicarFoto, cargarImagen, dibujarTarjeta, fechaCorta, subirImagen } from "../lib/imagenes";
   import type { Edicion } from "../lib/tipos-rifa";
 
@@ -119,7 +119,7 @@ const json = edicion ? JSON.stringify(edicion) : "";
   const calculo = form.querySelector<HTMLElement>("[data-calculo]")!;
   const campo = (n: string) => form.elements.namedItem(n) as HTMLInputElement;
   const clp = new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 });
-  const pagado = edicion?.pagado ?? 0;
+  const plusHasta = edicion?.plusHasta ?? null;
 
   // datetime-local trabaja en la hora del dispositivo, igual que al crear.
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -137,17 +137,14 @@ const json = edicion ? JSON.stringify(edicion) : "";
   function recalcular() {
     const total = Number(campo("hasta").value) - Number(campo("desde").value) + 1;
     const precio = Number(campo("precio").value);
-    const tramo = tramoPara(total);
-    const falta = tramo ? Math.max(tramo.precio - pagado, 0) : 0;
+    const plus = plusPara(total);
     calculo.textContent = total > 0 && precio > 0
       ? `${total} números × ${clp.format(precio)} = ${clp.format(total * precio)} si vendes todo. ` +
-        (!tramo ? "El máximo es 2.000 números."
-          : tramo.precio === 0 ? `Publicarla es gratis, y los primeros ${VENTAS_GRATIS} números reservados no cuestan nada.`
-          : falta === 0 ? "Ya está pagada."
-          : pagado > 0 ? `Ya pagaste ${clp.format(pagado)}: para este tamaño faltan ${clp.format(falta)}.`
-          : `Publicarla cuesta ${clp.format(tramo.precio)}, pago único y sin comisión.`)
+        (!plus ? `El máximo es ${MAX_NUMEROS_RIFA.toLocaleString("es-CL")} números.`
+          : plusHasta !== null ? (total > plusHasta ? `Tu Plus cubre hasta ${plusHasta.toLocaleString("es-CL")} números.` : "Tiene Plus: ventas sin límite.")
+          : `Publicarla es gratis, y los primeros ${VENTAS_GRATIS} números reservados no cuestan nada. Para vender más, Plus: ${clp.format(plus.precio)}, una sola vez.`)
       : "Revisa los números y el precio.";
-    boton.textContent = falta > 0 ? `${edicion ? "Guardar y pagar" : "Crear rifa y pagar"} ${clp.format(falta)}` : edicion ? "Guardar cambios" : "Publicar rifa";
+    boton.textContent = edicion ? "Guardar cambios" : "Publicar rifa";
   }
   ["desde", "hasta", "precio"].forEach((n) => campo(n).addEventListener("input", recalcular));
   recalcular();
@@ -226,9 +223,7 @@ const json = edicion ? JSON.stringify(edicion) : "";
       } catch (err) {
         console.error(err);
       }
-      location.href = edicion
-        ? `/panel/rifas/${resp.id}${resp.requierePago ? "" : "?editada=1"}`
-        : resp.requierePago ? `/panel/rifas/${resp.id}` : `/r/${resp.slug}?nueva=1`;
+      location.href = edicion ? `/panel/rifas/${resp.id}?editada=1` : `/r/${resp.slug}?nueva=1`;
     } catch (err) {
       mensaje.className = "min-h-5 text-sm text-danger";
       mensaje.textContent = (err as Error).message;

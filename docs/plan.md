@@ -41,13 +41,17 @@ v0.4 · 15 sep 2026. Este archivo es la fuente de verdad del plan.
 
 Implementado (fuente única: `shared/src/precios.ts`):
 
-| Rifa | Precio |
-|---|---|
-| Hasta 100 números | Gratis |
-| De 101 a 500 | $4.990, pago único |
-| De 501 a 2.000 | $11.990, pago único |
+Un solo cobro desde diciembre de 2026: crear y publicar cualquier rifa (hasta 2.000 números) es gratis, y cada rifa recibe hasta 30 números reservados sin pagar. Para seguir vendiendo se activa Plus, un pago único por rifa:
 
-- Se cobra con Flow en CLP (Webpay, tarjetas, transferencia), credenciales de producción. La rifa queda en `pago_pendiente` y se publica sola cuando Flow confirma el pago; la API siempre consulta `payment/getStatus` y valida el monto.
+| Rifa | Plus |
+|---|---|
+| Hasta 500 números | $2.990 |
+| De 501 a 2.000 | $6.990 |
+
+- Plus suma ventas sin límite, la rifa destacada en la portada, la imagen para estados, la lista de compradores y el certificado. Con Plus, la rifa no puede crecer más allá del tamaño pagado.
+- Se cobra con Flow en CLP (Webpay, tarjetas, transferencia), credenciales de producción. La API siempre consulta `payment/getStatus` y valida el monto.
+- Antes (sep a dic 2026) las rifas de más de 100 números pagaban al crearse ($4.990 y $11.990) y quedaban en `pago_pendiente`. Nadie llegó a pagarlas; las órdenes de esos tramos que Flow confirme todavía dejan la rifa sin límite.
+- Plan mensual: se anuncia en /precios como «escríbenos»; se arma cuando haya organizadores que repitan rifas.
 - Competencia (sep 2026): Club de Rifas cobra en USD 2,50 por 100 números, USD 12 por 500 y USD 33 por 2.000, con 50 gratis; Rifalo cobra 5 % de lo vendido; SimpleRifa, $141.200 al año. Quedamos a menos de la mitad de Club de Rifas y con el doble de tramo gratis.
 - Sin encuesta de precio: el cobro real es la validación.
 

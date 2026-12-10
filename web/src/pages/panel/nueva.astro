@@ -15,7 +15,7 @@ if (!yo.datos) return Astro.redirect("/ingresar");
     <div class="grid gap-1">
       <a href="/panel" class="text-sm text-muted hover:text-ink">← Mis rifas</a>
       <h1 class="text-4xl font-semibold tracking-tight">Crear rifa</h1>
-      <p class="text-muted">Crearla es gratis y los primeros {VENTAS_GRATIS} números reservados no cuestan nada; con Plus ({pesos(PLUS.precio)}, un solo pago) vendes sin límite. Sin comisión: <a class="text-accent underline" href="/precios">ver precios</a>. Puedes corregir todo después de publicarla.</p>
+      <p class="text-muted">Crearla es gratis y los primeros {VENTAS_GRATIS} números reservados no cuestan nada; con Plus (desde {pesos(PLUS.precio)}, un solo pago según el tamaño) vendes sin límite. Cualquier tamaño, hasta 2.000 números. Sin comisión: <a class="text-accent underline" href="/precios">ver precios</a>. Puedes corregir todo después de publicarla.</p>
     </div>
     <FormularioRifa />
   </section>

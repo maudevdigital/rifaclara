@@ -119,13 +119,14 @@ describe("correos a organizadores", () => {
     expect(correoRecordatorio(base, sitio).asunto).toContain("todavía no tiene reservas");
     expect(correoRecordatorio({ ...base, pagados: 3, pendientes: 2 }, sitio).asunto).toBe("Tienes 2 números reservados por confirmar en «Rifa <Bomberos>»");
     expect(correoRecordatorio({ ...base, pagados: 5 }, sitio).asunto).toContain("Así va tu rifa");
-    expect(correoRecordatorio({ ...base, estado: "pago_pendiente", hasta: 300 }, sitio).asunto).toContain("todavía no está publicada");
   });
   it("escapa el título en el HTML y avisa el cupo solo si hay límite", () => {
     const c = correoRecordatorio({ ...base, pagados: 5 }, sitio);
     expect(c.html).toContain("Rifa &lt;Bomberos&gt;");
     expect(c.html).not.toContain("<Bomberos>");
     expect(c.texto).toContain("llevas 5");
+    expect(c.texto).toContain("activa Plus ($2.990");
+    expect(correoRecordatorio({ ...base, hasta: 1000, pagados: 5 }, sitio).texto).toContain("activa Plus ($6.990");
     expect(correoRecordatorio({ ...base, pagados: 5, sinLimite: 1 }, sitio).texto).not.toContain("números gratis");
   });
   it("las novedades dicen que las rifas actuales siguen sin límite", () => {

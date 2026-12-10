@@ -8,7 +8,7 @@
  *   ninguna rifa. Lo manda el mismo cron.
  */
 import { Hono } from "hono";
-import { PLUS, tieneLimite, VENTAS_GRATIS } from "@rifaclara/shared";
+import { PLUS, plusPara, tieneLimite, VENTAS_GRATIS } from "@rifaclara/shared";
 import { z } from "zod";
 import { requiereUsuario, type Entorno } from "./auth";
 import { esAdmin } from "./denuncias";
@@ -80,22 +80,12 @@ const fechaSorteo = (seg: number, zona: string) =>
     // "p. m." ya termina en punto: sin él, la frase no queda con dos.
     .replace(/\.$/, "");
 
-/** Recordatorio según cómo va la rifa: sin pago, sin reservas, con reservas por confirmar o vendiendo. */
+/** Recordatorio según cómo va la rifa: sin reservas, con reservas por confirmar o vendiendo. */
 export function correoRecordatorio(d: DatosRecordatorio, sitio: string): Correo {
   const titulo = escapar(d.titulo);
   const panel = `${sitio}/panel/rifas/${d.id}`;
   const publica = `${sitio}/r/${d.slug}`;
   const motivo = "Es el único recordatorio que te enviamos de esta rifa.";
-
-  if (d.estado === "pago_pendiente") {
-    return {
-      asunto: `Tu rifa «${d.titulo}» todavía no está publicada`,
-      texto: `Hola:\n\nCreaste la rifa «${d.titulo}» y todavía no está publicada: falta el pago de la publicación, porque tiene más de 100 números.\n\nPuedes pagarla desde tu panel. Si prefieres no pagar, edítala a 100 números o menos y se publica gratis.\n\n${panel}\n\n${pieTexto(motivo)}`,
-      html: `<p>Hola:</p><p>Creaste la rifa <b>«${titulo}»</b> y todavía no está publicada: falta el pago de la publicación, porque tiene más de 100 números.</p>
-<p>Puedes pagarla desde tu panel. Si prefieres no pagar, edítala a 100 números o menos y se publica gratis.</p>
-${boton(panel, "Ir a mi rifa")}${pie(motivo)}`,
-    };
-  }
 
   const total = d.hasta - d.desde + 1;
   const tomados = d.pagados + d.pendientes;
@@ -103,7 +93,7 @@ ${boton(panel, "Ir a mi rifa")}${pie(motivo)}`,
   const compartir = `https://wa.me/?text=${encodeURIComponent(`Estoy haciendo una rifa: ${d.titulo}. Elige tu número aquí: ${publica}`)}`;
   const limitada = tieneLimite({ plan: d.plan, plusEn: d.plusEn, sinLimite: d.sinLimite });
   const cupo = limitada
-    ? `Tu rifa recibe hasta ${VENTAS_GRATIS} números gratis; llevas ${tomados}. Para recibir más, activa Plus (${pesos(PLUS.precio)}) desde el panel.`
+    ? `Tu rifa recibe hasta ${VENTAS_GRATIS} números gratis; llevas ${tomados}. Para recibir más, activa Plus (${pesos(plusPara(total)?.precio ?? PLUS.precio)}, una sola vez) desde el panel.`
     : "";
 
   if (tomados === 0) {
@@ -204,7 +194,7 @@ export async function planDelDia(db: D1Database, descansoDias: number) {
        (SELECT COUNT(*) FROM numeros n JOIN reservas s ON s.codigo = n.reserva_codigo WHERE n.rifa_id = r.id AND s.estado = 'pendiente') AS pendientes
      FROM rifas r JOIN usuarios u ON u.id = r.usuario_id
      WHERE r.recordatorio_en IS NULL AND r.creado_en < ?
-       AND (r.estado = 'pago_pendiente' OR (r.estado = 'abierta' AND r.cierre_en > ?))
+       AND r.estado = 'abierta' AND r.cierre_en > ?
        AND ${PUEDE_RECIBIR}
      ORDER BY r.cierre_en
      LIMIT 50`,

@@ -1,4 +1,4 @@
-import { PLUS, tramoPara, VENTAS_GRATIS } from "@rifaclara/shared";
+import { MAX_NUMEROS_RIFA, plusPara, VENTAS_GRATIS } from "@rifaclara/shared";
 
 /**
  * Cálculos de las herramientas interactivas de las guías. Puros: los usa el
@@ -33,10 +33,11 @@ export const pesos = (n: number) => (n < 0 ? `−${clp.format(-n)}` : clp.format
 
 /** Lo que cuesta en Rifa Clara una rifa de `numeros` de la que se toman `vendidos`. */
 export function costoEnRifaClara(numeros: number, vendidos: number): { costo: number; explicacion: string } {
-  const tramo = tramoPara(numeros);
-  if (!tramo) return { costo: 0, explicacion: "Las rifas en Rifa Clara llegan hasta 2.000 números." };
-  if (tramo.precio > 0) return { costo: tramo.precio, explicacion: `Pago único por una rifa de hasta ${tramo.hasta.toLocaleString("es-CL")} números, con ventas sin límite.` };
-  if (vendidos > VENTAS_GRATIS) return { costo: PLUS.precio, explicacion: `Gratis hasta ${VENTAS_GRATIS} números reservados; para vender más se activa Plus, un solo pago.` };
+  const plus = plusPara(numeros);
+  if (!plus) return { costo: 0, explicacion: `Las rifas en Rifa Clara llegan hasta ${MAX_NUMEROS_RIFA.toLocaleString("es-CL")} números.` };
+  if (vendidos > VENTAS_GRATIS) {
+    return { costo: plus.precio, explicacion: `Gratis hasta ${VENTAS_GRATIS} números reservados; para vender más se activa Plus, un solo pago según el tamaño de la rifa.` };
+  }
   return { costo: 0, explicacion: `Gratis: tu rifa recibe hasta ${VENTAS_GRATIS} números reservados sin pagar nada.` };
 }
 

@@ -6,5 +6,5 @@ export interface DatosRifa {
 
 export interface Edicion {
   id: string; slug: string; estado: string; editable: boolean; foto: string | null; zonaHoraria: string;
-  conVentas: boolean; pagado: number; rifa: DatosRifa;
+  conVentas: boolean; plusHasta: number | null; rifa: DatosRifa;
 }

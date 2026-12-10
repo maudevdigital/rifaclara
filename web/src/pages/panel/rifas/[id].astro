@@ -3,7 +3,7 @@ import Base from "../../../layouts/Base.astro";
 import { apiServidor } from "../../../lib/api-servidor";
 import { fechaChile, pesos } from "../../../lib/formato";
 import { nombrePremio } from "../../../lib/sorteo-remoto";
-import { AVISO_VENTAS, tramoPara, VENTAS_GRATIS } from "@rifaclara/shared";
+import { AVISO_VENTAS, VENTAS_GRATIS } from "@rifaclara/shared";
 import PanelPlus from "../../../components/PanelPlus.astro";
 import VentaEnPersona from "../../../components/VentaEnPersona.astro";
 
@@ -14,7 +14,7 @@ interface Reserva {
   estado: "pendiente" | "pagada" | "vencida" | "liberada"; venceEn: number; creadoEn: number; pagadaEn: number | null;
 }
 interface Datos {
-  rifa: { id: string; slug: string; titulo: string; estado: string; precio: number; desde: number; hasta: number; cierreEn: number; zonaHoraria: string; premios: string[]; mediosPago: string; foto: string | null; og: string | null; pagado: number; conVentas: boolean; plus: boolean; organizador: string | null; cupoGratis: number | null };
+  rifa: { id: string; slug: string; titulo: string; estado: string; precio: number; desde: number; hasta: number; cierreEn: number; zonaHoraria: string; premios: string[]; mediosPago: string; foto: string | null; og: string | null; conVentas: boolean; plus: boolean; organizador: string | null; cupoGratis: number | null };
   sorteo: { id: string; estado: string; ronda: number; momento: number; numerosEnSorteo: number; huella: string } | null;
   ganadores: { premio: number; numero: string; nombre: string | null; telefono: string | null; codigo: string | null }[];
   reservas: Reserva[];
@@ -36,12 +36,10 @@ const etiqueta = {
   vencida: ["Vencida", "bg-salvia text-muted"],
   liberada: ["Liberada", "bg-salvia text-muted"],
 } as const;
-const tramo = r ? tramoPara(total) : null;
-const falta = tramo && r ? Math.max(tramo.precio - r.pagado, 0) : 0;
 const pago = Astro.url.searchParams.get("pago") ?? (Astro.url.searchParams.has("editada") ? "editada" : null);
 const venta = Astro.url.searchParams.get("venta");
 const avisosPago: Record<string, [string, string]> = {
-  pagado: ["¡Pago recibido! Tu rifa ya está publicada.", "bg-ok-soft text-ok"],
+  pagado: ["Pago recibido.", "bg-ok-soft text-ok"],
   editada: ["Cambios guardados. Quedaron anotados en el registro público de la rifa.", "bg-ok-soft text-ok"],
   pendiente: ["Flow todavía no confirma el pago. Recarga esta página en un minuto.", "bg-pick text-pick-ink"],
   rechazado: ["El pago fue rechazado. Puedes intentarlo de nuevo.", "bg-salvia text-danger"],
@@ -59,7 +57,7 @@ const whatsapp = (x: Reserva) =>
         <a href="/panel" class="text-sm text-muted hover:text-ink">← Mis rifas</a>
         <h1 class="text-3xl font-semibold tracking-tight sm:text-4xl">{r.titulo}</h1>
         <p class="text-sm text-muted">Cierra el {fechaChile(r.cierreEn, r.zonaHoraria)} · <a class="text-accent underline" href={`/r/${r.slug}`}>ver página pública</a>
-          {(r.estado === "abierta" || r.estado === "pago_pendiente") && <> · <a class="font-semibold text-accent underline" href={`/panel/rifas/${r.id}/editar`}>editar rifa</a></>}</p>
+          {r.estado === "abierta" && <> · <a class="font-semibold text-accent underline" href={`/panel/rifas/${r.id}/editar`}>editar rifa</a></>}</p>
       </div>
 
       {r.estado === "abierta" && r.cupoGratis !== null && r.cupoGratis <= VENTAS_GRATIS - AVISO_VENTAS && (
@@ -73,16 +71,7 @@ const whatsapp = (x: Reserva) =>
         <p class:list={["rounded-xl px-4 py-3 text-sm font-semibold", avisosPago[pago][1]]}>{avisosPago[pago][0]}</p>
       )}
       {venta && <p class="rounded-xl bg-ok-soft px-4 py-3 text-sm font-semibold text-ok">Venta anotada con el boleto {venta}. Sus números ya están tomados en la grilla.</p>}
-      {r.estado === "pago_pendiente" && tramo && falta > 0 && (
-        <div class="grid gap-3 rounded-2xl bg-pick p-5 text-pick-ink sm:p-6">
-          <b class="font-display text-xl">Tu rifa está lista. Falta el pago para publicarla.</b>
-          <p class="max-w-[62ch]">Una rifa de {total.toLocaleString("es-CL")} números tiene un pago único de <b>{pesos(tramo.precio)}</b>{r.pagado > 0 && <>; ya pagaste {pesos(r.pagado)}, así que faltan <b>{pesos(falta)}</b></>}. Sin comisión sobre lo que vendas: el dinero de los números va directo a ti. ¿Te equivocaste en la cantidad? <a class="underline" href={`/panel/rifas/${r.id}/editar`}>Edita la rifa</a>.</p>
-          <button data-pagar={r.id} type="button" class="justify-self-start rounded-xl bg-ink px-6 py-3 font-semibold text-bg hover:brightness-110 disabled:opacity-60">Pagar {pesos(falta)} con Flow</button>
-          <p class="text-xs">Webpay, tarjetas y transferencia. Al confirmarse el pago, la rifa se publica sola.</p>
-          <p data-mensaje-pago aria-live="polite" class="min-h-5 text-sm font-semibold"></p>
-        </div>
-      )}
-      {r.estado !== "abierta" && r.estado !== "pago_pendiente" && (
+      {r.estado !== "abierta" && (
         <div class="grid gap-3 rounded-2xl border border-line bg-surface p-5">
           {datos!.ganadores.length ? (
             <>
@@ -125,7 +114,7 @@ const whatsapp = (x: Reserva) =>
         ))}
       </div>
 
-      {r.estado !== "pago_pendiente" && r.estado !== "cancelada" && <PanelPlus rifa={r} tomados={tomados} sorteo={datos!.sorteo} ganadores={datos!.ganadores} />}
+      {r.estado !== "cancelada" && <PanelPlus rifa={r} tomados={tomados} sorteo={datos!.sorteo} ganadores={datos!.ganadores} />}
 
       {r.estado === "abierta" && <VentaEnPersona rifa={r} tomados={tomados} />}
 
@@ -204,17 +193,6 @@ const whatsapp = (x: Reserva) =>
     }
   }
 
-  const pagar = document.querySelector<HTMLButtonElement>("[data-pagar]");
-  pagar?.addEventListener("click", async () => {
-    const salida = document.querySelector<HTMLElement>("[data-mensaje-pago]")!;
-    pagar.disabled = true;
-    salida.textContent = "Abriendo Flow…";
-    const res = await fetch(`/api/pagos/rifa/${pagar.dataset.pagar}`, { method: "POST" });
-    const datos = await res.json().catch(() => ({}));
-    if (res.ok && datos.url) { location.href = datos.url; return; }
-    salida.textContent = datos.error ?? "No se pudo iniciar el pago. Intenta de nuevo.";
-    pagar.disabled = false;
-  });
   const mensaje = document.querySelector<HTMLElement>("[data-mensaje]");
   document.querySelectorAll<HTMLButtonElement>("[data-accion]").forEach((b) => {
     b.addEventListener("click", async () => {

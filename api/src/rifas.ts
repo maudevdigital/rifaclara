@@ -4,13 +4,12 @@ import { requiereUsuario } from "./auth";
 import { eventoRifa } from "./eventos";
 import { generarId } from "./lista";
 import { baseDeSlug, esquemaEdicion, esquemaNuevaRifa, revisarEdicion, type EdicionRifa } from "./rifas-esquema";
-import { pagadoPorPublicacion } from "./pagos";
 import { cupoGratis, mostrarCodigo, vencerReservas } from "./reservas";
 import { avanzarRifa } from "./cierre";
 import { resolverSorteo } from "./sorteos";
 import { resumenOrganizador } from "./organizadores";
 import { claveRegistro, claveSello, construirRegistro, eventosDe } from "./registro";
-import { sha256, tramoPara } from "@rifaclara/shared";
+import { hastaCubierto, sha256 } from "@rifaclara/shared";
 
 interface FilaRifa {
   id: string;
@@ -46,6 +45,13 @@ const urlFoto = (clave: string | null) => (clave ? `/fotos/${clave}` : null);
 
 const ahora = () => Math.floor(Date.now() / 1000);
 
+/** Hasta cuántos números cubre el Plus pagado de la rifa, o null si no tiene. */
+async function plusCubreHasta(db: D1Database, rifaId: string): Promise<number | null> {
+  const { results } = await db.prepare("SELECT tramo FROM pagos WHERE rifa_id = ? AND estado = 'pagado'").bind(rifaId).all<{ tramo: string }>();
+  const hastas = results.map((p) => hastaCubierto(p.tramo)).filter((n): n is number => n !== null);
+  return hastas.length ? Math.max(...hastas) : null;
+}
+
 export const rifas = new Hono<Entorno>();
 
 rifas.post("/", requiereUsuario, async (c) => {
@@ -56,19 +62,17 @@ rifas.post("/", requiereUsuario, async (c) => {
   const id = crypto.randomUUID();
   const slug = `${baseDeSlug(d.titulo)}-${generarId(4)}`;
   const t = ahora();
-  // Hasta 100 números se publica al tiro; las más grandes esperan el pago único.
-  const tramo = tramoPara(d.hasta - d.desde + 1)!;
-  const estado = tramo.precio > 0 ? "pago_pendiente" : "abierta";
+  // Toda rifa se publica al tiro y gratis; Plus se paga después, si pasa de VENTAS_GRATIS.
   await c.env.DB.batch([
     c.env.DB.prepare(
       `INSERT INTO rifas (id, slug, usuario_id, titulo, descripcion, premios, precio, desde, hasta, medios_pago,
          whatsapp, cierre_en, horas_reserva, max_por_persona, estado, creado_en, actualizado_en)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(id, slug, usuario.id, d.titulo, d.descripcion || null, JSON.stringify(d.premios), d.precio, d.desde, d.hasta,
-      d.mediosPago, d.whatsapp || null, d.cierreEn, d.horasReserva, d.maxPorPersona, estado, t, t),
+      d.mediosPago, d.whatsapp || null, d.cierreEn, d.horasReserva, d.maxPorPersona, "abierta", t, t),
     await eventoRifa(c.env.DB, id, "creada", { titulo: d.titulo, premios: d.premios, precio: d.precio, desde: d.desde, hasta: d.hasta, cierreEn: d.cierreEn }),
   ]);
-  return c.json({ id, slug, requierePago: tramo.precio > 0, precio: tramo.precio }, 201);
+  return c.json({ id, slug }, 201);
 });
 
 /** Los campos editables de una rifa, tal como se guardan. */
@@ -82,7 +86,7 @@ const edicionDe = (r: FilaRifa): EdicionRifa => ({
 const tieneVentas = async (db: D1Database, rifaId: string) =>
   !!(await db.prepare("SELECT 1 FROM reservas WHERE rifa_id = ? AND estado IN ('pendiente', 'pagada') LIMIT 1").bind(rifaId).first());
 
-const EDITABLE = ["abierta", "pago_pendiente"];
+const EDITABLE = ["abierta"];
 
 /** La rifa del organizador para el formulario de edición. */
 rifas.get("/:id/edicion", requiereUsuario, async (c) => {
@@ -93,14 +97,13 @@ rifas.get("/:id/edicion", requiereUsuario, async (c) => {
   return c.json({
     id: r.id, slug: r.slug, estado: r.estado, editable: EDITABLE.includes(r.estado), foto: urlFoto(r.foto),
     zonaHoraria: r.zona_horaria, conVentas: await tieneVentas(c.env.DB, r.id),
-    pagado: await pagadoPorPublicacion(c.env.DB, r.id), rifa: edicionDe(r),
+    plusHasta: r.plus_en ? await plusCubreHasta(c.env.DB, r.id) : null, rifa: edicionDe(r),
   });
 });
 
 /**
  * Guarda la edición. Con ventas, lo que se compró queda fijo (ver revisarEdicion).
- * Si el nuevo tamaño cae en un tramo más caro que lo ya pagado, la rifa vuelve a
- * "pago_pendiente" hasta pagar la diferencia; si cae en uno ya cubierto, se publica.
+ * Con Plus, la rifa no puede crecer más allá del tamaño que cubre lo pagado.
  */
 rifas.put("/:id", requiereUsuario, async (c) => {
   const datos = esquemaEdicion.safeParse(await c.req.json().catch(() => null));
@@ -114,12 +117,13 @@ rifas.put("/:id", requiereUsuario, async (c) => {
   await vencerReservas(c.env.DB, r.id);
   const revision = revisarEdicion(edicionDe(r), datos.data, await tieneVentas(c.env.DB, r.id));
   if ("error" in revision) return c.json({ error: revision.error }, 409);
-  if (revision.cambios.length === 0) return c.json({ id: r.id, slug: r.slug, cambios: [], requierePago: r.estado === "pago_pendiente" });
+  if (revision.cambios.length === 0) return c.json({ id: r.id, slug: r.slug, cambios: [] });
 
   const d = datos.data;
-  const tramo = tramoPara(d.hasta - d.desde + 1)!;
-  const falta = tramo.precio - (await pagadoPorPublicacion(c.env.DB, r.id));
-  const estado = falta > 0 ? "pago_pendiente" : "abierta";
+  const cubre = r.plus_en ? await plusCubreHasta(c.env.DB, r.id) : null;
+  if (cubre !== null && d.hasta - d.desde + 1 > cubre) {
+    return c.json({ error: `El Plus que pagaste cubre una rifa de hasta ${cubre.toLocaleString("es-CL")} números.` }, 409);
+  }
   const t = ahora();
   // Si la edición solo vale sin ventas, se vuelve a exigir en el mismo UPDATE: así una
   // reserva que entra entre la revisión y el guardado no queda con condiciones cambiadas.
@@ -127,13 +131,13 @@ rifas.put("/:id", requiereUsuario, async (c) => {
   const sinVentas = soloSinVentas ? " AND NOT EXISTS (SELECT 1 FROM reservas WHERE rifa_id = rifas.id AND estado IN ('pendiente', 'pagada'))" : "";
   const actualizada = await c.env.DB.prepare(
     `UPDATE rifas SET titulo = ?, descripcion = ?, premios = ?, precio = ?, desde = ?, hasta = ?, medios_pago = ?,
-       whatsapp = ?, cierre_en = ?, horas_reserva = ?, max_por_persona = ?, estado = ?, actualizado_en = ?
+       whatsapp = ?, cierre_en = ?, horas_reserva = ?, max_por_persona = ?, actualizado_en = ?
      WHERE id = ? AND estado = ? AND actualizado_en = ?${sinVentas} RETURNING id`,
   ).bind(d.titulo, d.descripcion || null, JSON.stringify(d.premios), d.precio, d.desde, d.hasta, d.mediosPago,
-    d.whatsapp || null, d.cierreEn, d.horasReserva, d.maxPorPersona, estado, t, r.id, r.estado, r.actualizado_en).first();
+    d.whatsapp || null, d.cierreEn, d.horasReserva, d.maxPorPersona, t, r.id, r.estado, r.actualizado_en).first();
   if (!actualizada) return c.json({ error: "La rifa cambió mientras la editabas. Recarga la página e intenta de nuevo." }, 409);
   await (await eventoRifa(c.env.DB, r.id, "editada", revision.registro)).run();
-  return c.json({ id: r.id, slug: r.slug, cambios: revision.cambios, requierePago: estado === "pago_pendiente", falta: Math.max(falta, 0) });
+  return c.json({ id: r.id, slug: r.slug, cambios: revision.cambios });
 });
 
 /** Cancelar una rifa sin números reservados ni pagados (por ejemplo, una creada dos veces). */
@@ -197,7 +201,7 @@ rifas.get("/:id/reservas", requiereUsuario, async (c) => {
       id: r.id, slug: r.slug, titulo: r.titulo, estado: r.estado, precio: r.precio, desde: r.desde, hasta: r.hasta,
       cierreEn: r.cierre_en, zonaHoraria: r.zona_horaria, sorteoId: r.sorteo_id, premios: JSON.parse(r.premios) as string[],
       mediosPago: r.medios_pago, whatsapp: r.whatsapp,
-      foto: urlFoto(r.foto), og: urlFoto(r.og), pagado: await pagadoPorPublicacion(c.env.DB, r.id),
+      foto: urlFoto(r.foto), og: urlFoto(r.og),
       conVentas: results.some((x) => x.estado === "pendiente" || x.estado === "pagada"),
       plus: !!r.plus_en, organizador: (await resumenOrganizador(c.env.DB, r.usuario_id))?.nombre ?? null,
       cupoGratis: await cupoGratis(c.env.DB, r),
