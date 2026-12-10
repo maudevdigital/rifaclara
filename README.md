@@ -88,3 +88,19 @@ cd api
 npx wrangler d1 execute rifaclara --remote --command "SELECT tipo, numeros, pagaria, COUNT(*) AS n FROM lista_espera GROUP BY 1, 2, 3 ORDER BY n DESC"
 npx wrangler d1 execute rifaclara --remote --command "SELECT email, tipo, pagaria, datetime(creado_en, 'unixepoch') FROM lista_espera ORDER BY creado_en DESC"
 ```
+
+## Correos a organizadores
+
+Aparte del enlace para entrar, hay tres correos: novedades (los envía quien
+administra desde `/panel/novedades`), un recordatorio por rifa y uno de
+activación para quien entró sin crear una rifa (los dos últimos, con el cron
+diario de las 14:00 UTC). Todos pasan por una sola regla en `api/src/envios.ts`:
+
+- Como máximo un correo por persona cada 7 días (ajustable entre 7 y 60).
+- Nada a quien se dio de baja: cada correo trae su enlace y el encabezado
+  `List-Unsubscribe`.
+- Una pausa general que corta todo.
+
+Cada envío queda en la tabla `correos`. En `/panel/correos` (solo
+`ADMIN_CORREO`) se ven los ajustes, lo que saldría en la próxima pasada y el
+historial.

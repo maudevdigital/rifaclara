@@ -1,0 +1,63 @@
+---
+import Base from "../../../layouts/Base.astro";
+import { apiServidor } from "../../../lib/api-servidor";
+
+export const prerender = false;
+
+// Abrir el enlace no da de baja: algunos filtros de correo abren los enlaces solos.
+// La baja se confirma con el botón; el "anular suscripción" del cliente de correo va directo a la API.
+const token = Astro.params.token ?? "";
+const { datos } = await apiServidor<{ email: string; baja: boolean }>(Astro.request, `/api/correos/baja/${encodeURIComponent(token)}`);
+if (!datos) Astro.response.status = 404;
+---
+<Base title="Correos de Rifa Clara" description="Elige si quieres recibir correos de Rifa Clara sobre tus rifas." noindex>
+  <section class="mx-auto grid max-w-xl gap-5 py-10">
+    <h1 class="text-3xl font-semibold tracking-tight">Correos de Rifa Clara</h1>
+    {!datos ? (
+      <p class="text-muted">Este enlace no es válido. Si quieres dejar de recibir correos, responde cualquiera de ellos y lo hacemos a mano.</p>
+    ) : (
+      <div data-baja data-token={token} data-estado={datos.baja ? "baja" : "alta"} class="grid gap-4 rounded-2xl border border-line bg-surface p-6">
+        <p>Cuenta: <b class="font-mono">{datos.email}</b></p>
+        <p data-texto-alta hidden={datos.baja} class="leading-relaxed text-muted">
+          Te escribimos pocas veces: un recordatorio de cómo va tu rifa, los cambios del servicio que te afecten y, si entraste sin crear una rifa, un correo para ayudarte a empezar. Como máximo uno por semana.
+        </p>
+        <p data-texto-baja hidden={!datos.baja} class="leading-relaxed text-ok">
+          Listo: no te enviaremos más estos correos. Los enlaces para entrar a tu cuenta te siguen llegando cuando los pidas.
+        </p>
+        <button data-accion type="button" class="justify-self-start rounded-xl bg-accent px-6 py-3 font-semibold text-accent-ink hover:brightness-110 disabled:opacity-60">
+          {datos.baja ? "Volver a recibirlos" : "Dejar de recibirlos"}
+        </button>
+        <p data-error aria-live="polite" class="min-h-5 text-sm text-danger"></p>
+      </div>
+    )}
+  </section>
+</Base>
+
+<script>
+  const caja = document.querySelector<HTMLElement>("[data-baja]");
+  if (caja) {
+    const boton = caja.querySelector<HTMLButtonElement>("[data-accion]")!;
+    const error = caja.querySelector<HTMLElement>("[data-error]")!;
+    const pintar = () => {
+      const baja = caja.dataset.estado === "baja";
+      caja.querySelector<HTMLElement>("[data-texto-alta]")!.hidden = baja;
+      caja.querySelector<HTMLElement>("[data-texto-baja]")!.hidden = !baja;
+      boton.textContent = baja ? "Volver a recibirlos" : "Dejar de recibirlos";
+    };
+    boton.addEventListener("click", async () => {
+      boton.disabled = true;
+      error.textContent = "";
+      const accion = caja.dataset.estado === "baja" ? "alta" : "baja";
+      try {
+        const res = await fetch(`/api/correos/${accion}/${encodeURIComponent(caja.dataset.token!)}`, { method: "POST" });
+        if (!res.ok) throw new Error();
+        caja.dataset.estado = accion;
+        pintar();
+      } catch {
+        error.textContent = "No se pudo guardar. Intenta de nuevo.";
+      } finally {
+        boton.disabled = false;
+      }
+    });
+  }
+</script>

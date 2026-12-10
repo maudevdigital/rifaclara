@@ -4,19 +4,19 @@
  *   administra (POST /api/admin/novedades) a quienes ya tenían rifas.
  * - Recordatorio: una vez por rifa, dos días después de crearla, si sigue abierta
  *   o esperando el pago. Lo manda el cron una vez al día.
+ * - Activación: una vez por persona, si entró hace más de un día y no creó
+ *   ninguna rifa. Lo manda el mismo cron.
  */
 import { Hono } from "hono";
 import { PLUS, tieneLimite, VENTAS_GRATIS } from "@rifaclara/shared";
+import { z } from "zod";
 import { requiereUsuario, type Entorno } from "./auth";
-import { enviarCorreo } from "./correo";
 import { esAdmin } from "./denuncias";
+import { acotarDescanso, DESCANSO, DIA, enviarControlado, leerAjustes, pausaResend, PUEDE_RECIBIR, type Correo } from "./envios";
 
 const ahora = () => Math.floor(Date.now() / 1000);
-const DIA = 86400;
 /** Días desde que se crea una rifa (o desde las novedades) hasta el recordatorio. */
 export const DIAS_RECORDATORIO = 2;
-
-export interface Correo { asunto: string; html: string; texto: string }
 
 const escapar = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const pesos = (n: number) => `$${n.toLocaleString("es-CL")}`;
@@ -76,7 +76,9 @@ export interface DatosRecordatorio {
 
 const fechaSorteo = (seg: number, zona: string) =>
   new Intl.DateTimeFormat("es-CL", { timeZone: zona, weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })
-    .format(new Date(seg * 1000));
+    .format(new Date(seg * 1000))
+    // "p. m." ya termina en punto: sin él, la frase no queda con dos.
+    .replace(/\.$/, "");
 
 /** Recordatorio según cómo va la rifa: sin pago, sin reservas, con reservas por confirmar o vendiendo. */
 export function correoRecordatorio(d: DatosRecordatorio, sitio: string): Correo {
@@ -135,63 +137,207 @@ ${boton(compartir, "Compartir por WhatsApp")}<p><a href="${panel}">Ir a mi panel
   };
 }
 
+/** Para quien entró y no creó ninguna rifa: qué se pide, cuánto cuesta y una pregunta abierta. */
+export function correoActivacion(sitio: string): Correo {
+  const nueva = `${sitio}/panel/nueva`;
+  const guia = `${sitio}/guias/como-hacer-una-rifa`;
+  const motivo = "Es el único correo que te enviamos sobre esto.";
+  const pide = [
+    "El nombre de la rifa y los premios.",
+    "Cuántos números y a qué precio.",
+    "La fecha del sorteo.",
+    "Los datos para que te transfieran: el dinero llega directo a ti.",
+  ];
+  const gratis = `Crear y publicar la rifa es gratis, y los primeros ${VENTAS_GRATIS} números reservados no cuestan nada.`;
+  return {
+    asunto: "Tu rifa en Rifa Clara: lo que necesitas para crearla",
+    texto: `Hola:
+
+Entraste a Rifa Clara, pero todavía no tienes una rifa. Si quedó a medias, esto es lo que se pide, para que lo tengas a mano:
+
+${pide.map((p) => `- ${p}`).join("\n")}
+
+${gratis} Toma unos dos minutos.
+
+Crear mi rifa: ${nueva}
+
+Si prefieres ver antes cómo funciona, aquí está la guía paso a paso: ${guia}
+
+¿Te frenó algo? Responde este correo y cuéntanos qué fue. Lo leemos y te ayudamos.
+
+${motivo}
+
+Maudev · Rifa Clara`,
+    html: `<p>Hola:</p>
+<p>Entraste a Rifa Clara, pero todavía no tienes una rifa. Si quedó a medias, esto es lo que se pide, para que lo tengas a mano:</p>
+<ul>${pide.map((p) => `<li>${p}</li>`).join("")}</ul>
+<p>${gratis} Toma unos dos minutos.</p>
+${boton(nueva, "Crear mi rifa")}
+<p>Si prefieres ver antes cómo funciona, aquí está la <a href="${guia}">guía paso a paso</a>.</p>
+<p>¿Te frenó algo? Responde este correo y cuéntanos qué fue. Lo leemos y te ayudamos.</p>
+<p style="color:#57645F;font-size:13px">${motivo}</p><p>Maudev · Rifa Clara</p>`,
+  };
+}
+
+/** Días desde el ingreso hasta el correo de activación, y hasta cuándo vale la pena mandarlo. */
+const DIAS_ACTIVACION = { desde: 1, hasta: 7 };
+
+type Recordatorio = DatosRecordatorio & { usuarioId: string; email: string };
+type Activacion = { usuarioId: string; email: string };
+
 /**
- * Cron diario: un recordatorio por rifa. Espera DIAS_RECORDATORIO desde que se
- * creó la rifa y desde las novedades, para no mandar dos correos seguidos.
+ * Lo que saldría en la pasada de hoy, ya filtrado por la regla de envíos
+ * (baja y descanso). Lo usan el cron y la vista previa del panel.
+ *
+ * - Recordatorio: rifas creadas hace DIAS_RECORDATORIO o más, abiertas o esperando
+ *   el pago. Si una persona tiene varias, solo la que cierra antes.
+ * - Activación: quien entró hace entre 1 y 7 días y no tiene ninguna rifa (ni
+ *   cancelada). Las cuentas más antiguas no lo reciben: un mes después ya no ayuda.
  */
-export async function enviarRecordatorios(env: CloudflareBindings) {
+export async function planDelDia(db: D1Database, descansoDias: number) {
   const t = ahora();
-  const { results } = await env.DB.prepare(
+  const descanso = t - descansoDias * DIA;
+  const recordatorios = await db.prepare(
     `SELECT r.id, r.slug, r.titulo, r.estado, r.desde, r.hasta, r.cierre_en AS cierreEn, r.zona_horaria AS zonaHoraria,
-       r.plan, r.plus_en AS plusEn, r.sin_limite AS sinLimite, u.email,
+       r.plan, r.plus_en AS plusEn, r.sin_limite AS sinLimite, u.id AS usuarioId, u.email,
        (SELECT COUNT(*) FROM numeros n JOIN reservas s ON s.codigo = n.reserva_codigo WHERE n.rifa_id = r.id AND s.estado = 'pagada') AS pagados,
        (SELECT COUNT(*) FROM numeros n JOIN reservas s ON s.codigo = n.reserva_codigo WHERE n.rifa_id = r.id AND s.estado = 'pendiente') AS pendientes
      FROM rifas r JOIN usuarios u ON u.id = r.usuario_id
      WHERE r.recordatorio_en IS NULL AND r.creado_en < ?
        AND (r.estado = 'pago_pendiente' OR (r.estado = 'abierta' AND r.cierre_en > ?))
-       AND (u.novedades_en IS NULL OR u.novedades_en < ?)
-     LIMIT 25`,
-  ).bind(t - DIAS_RECORDATORIO * DIA, t, t - DIAS_RECORDATORIO * DIA).all<DatosRecordatorio & { email: string }>();
+       AND ${PUEDE_RECIBIR}
+     ORDER BY r.cierre_en
+     LIMIT 50`,
+  ).bind(t - DIAS_RECORDATORIO * DIA, t, descanso).all<Recordatorio>();
 
-  for (const r of results) {
-    // Se marca antes de enviar: si el envío falla, no se insiste (es un recordatorio, no un aviso crítico).
+  const activaciones = await db.prepare(
+    `SELECT u.id AS usuarioId, u.email FROM usuarios u
+     WHERE u.activacion_en IS NULL AND u.prueba = 0 AND u.creado_en < ? AND u.creado_en > ?
+       AND NOT EXISTS (SELECT 1 FROM rifas r WHERE r.usuario_id = u.id)
+       AND ${PUEDE_RECIBIR}
+     LIMIT 25`,
+  ).bind(t - DIAS_ACTIVACION.desde * DIA, t - DIAS_ACTIVACION.hasta * DIA, descanso).all<Activacion>();
+
+  return { recordatorios: unoPorPersona(recordatorios.results).slice(0, 25), activaciones: activaciones.results };
+}
+
+const unoPorPersona = <T extends { usuarioId: string }>(filas: T[]) => {
+  const vistos = new Set<string>();
+  return filas.filter((f) => !vistos.has(f.usuarioId) && vistos.add(f.usuarioId));
+};
+
+/**
+ * Cron diario: recordatorios y después activaciones, uno tras otro. Cada rifa o
+ * persona se marca antes de enviar; si la regla lo omite se desmarca, para que
+ * salga en otra pasada. Si Resend falla no se insiste: no son avisos críticos.
+ */
+export async function enviarCorreosDelDia(env: CloudflareBindings) {
+  const ajustes = await leerAjustes(env.DB);
+  if (ajustes.pausados) return;
+  const { recordatorios, activaciones } = await planDelDia(env.DB, ajustes.descansoDias);
+  const t = ahora();
+
+  for (const r of recordatorios) {
     const marca = await env.DB.prepare("UPDATE rifas SET recordatorio_en = ? WHERE id = ? AND recordatorio_en IS NULL").bind(t, r.id).run();
     if (marca.meta.changes !== 1) continue;
-    await enviarCorreo(env, { para: r.email, ...correoRecordatorio(r, env.SITIO) });
+    const res = await enviarControlado(env, { usuarioId: r.usuarioId, email: r.email, tipo: "recordatorio", rifaId: r.id, correo: correoRecordatorio(r, env.SITIO) });
+    if (res === "omitido") await env.DB.prepare("UPDATE rifas SET recordatorio_en = NULL WHERE id = ?").bind(r.id).run();
+    else await pausaResend();
+  }
+
+  const activacion = correoActivacion(env.SITIO);
+  for (const u of activaciones) {
+    const marca = await env.DB.prepare("UPDATE usuarios SET activacion_en = ? WHERE id = ? AND activacion_en IS NULL").bind(t, u.usuarioId).run();
+    if (marca.meta.changes !== 1) continue;
+    const res = await enviarControlado(env, { usuarioId: u.usuarioId, email: u.email, tipo: "activacion", correo: activacion });
+    if (res === "omitido") await env.DB.prepare("UPDATE usuarios SET activacion_en = NULL WHERE id = ?").bind(u.usuarioId).run();
+    else await pausaResend();
   }
 }
 
-/** Quienes deben recibir las novedades: tenían rifas antes del límite y no son cuentas de prueba. */
+/** Quienes deben recibir las novedades: tenían rifas antes del límite, no son de prueba y la regla de envíos lo permite. */
 const DESTINATARIOS = `
   SELECT u.id, u.email, COUNT(r.id) AS rifas FROM usuarios u JOIN rifas r ON r.usuario_id = u.id
   WHERE r.sin_limite = 1 AND r.estado != 'cancelada' AND u.prueba = 0 AND u.novedades_en IS NULL
+    AND ${PUEDE_RECIBIR}
   GROUP BY u.id ORDER BY u.email`;
 
 export const admin = new Hono<Entorno>();
 
 admin.get("/novedades", requiereUsuario, async (c) => {
   if (!esAdmin(c)) return c.json({ error: "No tienes acceso a esto." }, 403);
-  const { results } = await c.env.DB.prepare(DESTINATARIOS).all<{ id: string; email: string; rifas: number }>();
+  const { descansoDias } = await leerAjustes(c.env.DB);
+  const { results } = await c.env.DB.prepare(DESTINATARIOS).bind(ahora() - descansoDias * DIA).all<{ id: string; email: string; rifas: number }>();
   const enviados = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM usuarios WHERE novedades_en IS NOT NULL").first<{ n: number }>();
   return c.json({ pendientes: results.map(({ email, rifas }) => ({ email, rifas })), enviados: enviados?.n ?? 0, correo: correoNovedades(c.env.SITIO) });
 });
 
 admin.post("/novedades", requiereUsuario, async (c) => {
   if (!esAdmin(c)) return c.json({ error: "No tienes acceso a esto." }, 403);
-  const { results } = await c.env.DB.prepare(DESTINATARIOS).all<{ id: string; email: string }>();
+  const { pausados, descansoDias } = await leerAjustes(c.env.DB);
+  if (pausados) return c.json({ error: "Los correos están en pausa. Reanúdalos en /panel/correos." }, 409);
+  const { results } = await c.env.DB.prepare(DESTINATARIOS).bind(ahora() - descansoDias * DIA).all<{ id: string; email: string }>();
   const correo = correoNovedades(c.env.SITIO);
   let enviados = 0;
   const fallidos: string[] = [];
   for (const u of results) {
-    // Marcar antes de enviar evita el doble envío si se aprieta dos veces; si falla, se desmarca.
+    // Marcar antes de enviar evita el doble envío si se aprieta dos veces; si no sale, se desmarca.
     const marca = await c.env.DB.prepare("UPDATE usuarios SET novedades_en = ? WHERE id = ? AND novedades_en IS NULL").bind(ahora(), u.id).run();
     if (marca.meta.changes !== 1) continue;
-    if (await enviarCorreo(c.env, { para: u.email, ...correo })) enviados++;
+    const res = await enviarControlado(c.env, { usuarioId: u.id, email: u.email, tipo: "novedades", correo });
+    if (res === "enviado") enviados++;
     else {
-      fallidos.push(u.email);
+      if (res === "fallido") fallidos.push(u.email);
       await c.env.DB.prepare("UPDATE usuarios SET novedades_en = NULL WHERE id = ?").bind(u.id).run();
     }
-    await new Promise((r) => setTimeout(r, 600)); // Resend admite 2 por segundo.
+    await pausaResend();
   }
   return c.json({ enviados, fallidos });
+});
+
+/** Próxima pasada del cron de correos: hoy o mañana a las 14:00 UTC (ver index.ts). */
+const proximaPasada = (t: number) => {
+  const d = new Date(t * 1000);
+  const hoy = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 14) / 1000;
+  return t < hoy ? hoy : hoy + DIA;
+};
+
+/** Panel de correos: ajustes, lo que saldría en la próxima pasada, cuántos salieron y el historial. */
+admin.get("/correos", requiereUsuario, async (c) => {
+  if (!esAdmin(c)) return c.json({ error: "No tienes acceso a esto." }, 403);
+  const t = ahora();
+  const ajustes = await leerAjustes(c.env.DB);
+  const plan = await planDelDia(c.env.DB, ajustes.descansoDias);
+  const proximos = [
+    ...plan.recordatorios.map((r) => ({ email: r.email, tipo: "recordatorio", asunto: correoRecordatorio(r, c.env.SITIO).asunto })),
+    ...plan.activaciones.map((u) => ({ email: u.email, tipo: "activacion", asunto: correoActivacion(c.env.SITIO).asunto })),
+  ];
+  const [porTipo, personas, bajas, historial] = await c.env.DB.batch([
+    c.env.DB.prepare("SELECT tipo, COUNT(*) AS n, SUM(ok = 0) AS fallidos FROM correos WHERE enviado_en > ? GROUP BY tipo ORDER BY n DESC").bind(t - 30 * DIA),
+    c.env.DB.prepare("SELECT COUNT(DISTINCT usuario_id) AS n FROM correos WHERE ok = 1 AND enviado_en > ?").bind(t - ajustes.descansoDias * DIA),
+    c.env.DB.prepare("SELECT COUNT(*) AS n FROM usuarios WHERE correos_baja_en IS NOT NULL"),
+    c.env.DB.prepare(
+      `SELECT c.tipo, c.asunto, c.ok, c.enviado_en AS enviadoEn, u.email FROM correos c JOIN usuarios u ON u.id = c.usuario_id
+       ORDER BY c.enviado_en DESC, c.id DESC LIMIT 50`,
+    ),
+  ]);
+  return c.json({
+    ajustes, descanso: DESCANSO, proximaPasada: proximaPasada(t), proximos,
+    ultimos30: porTipo!.results, enDescanso: (personas!.results[0] as { n: number }).n, bajas: (bajas!.results[0] as { n: number }).n,
+    historial: historial!.results,
+  });
+});
+
+const esquemaAjustes = z.object({ pausados: z.boolean(), descansoDias: z.number().int() });
+
+admin.put("/correos/ajustes", requiereUsuario, async (c) => {
+  if (!esAdmin(c)) return c.json({ error: "No tienes acceso a esto." }, 403);
+  const d = esquemaAjustes.safeParse(await c.req.json().catch(() => null));
+  if (!d.success) return c.json({ error: "Revisa los ajustes." }, 400);
+  const descansoDias = acotarDescanso(d.data.descansoDias);
+  await c.env.DB.batch([
+    c.env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('correos_pausados', ?) ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor").bind(d.data.pausados ? "1" : "0"),
+    c.env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('correos_descanso_dias', ?) ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor").bind(String(descansoDias)),
+  ]);
+  return c.json({ pausados: d.data.pausados, descansoDias });
 });

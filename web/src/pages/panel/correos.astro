@@ -1,0 +1,144 @@
+---
+import Base from "../../layouts/Base.astro";
+import { apiServidor } from "../../lib/api-servidor";
+import { fechaChile } from "../../lib/formato";
+
+export const prerender = false;
+
+interface Datos {
+  ajustes: { pausados: boolean; descansoDias: number };
+  descanso: { minimo: number; maximo: number };
+  proximaPasada: number;
+  proximos: { email: string; tipo: string; asunto: string }[];
+  ultimos30: { tipo: string; n: number; fallidos: number }[];
+  enDescanso: number;
+  bajas: number;
+  historial: { tipo: string; asunto: string; ok: number; enviadoEn: number; email: string }[];
+}
+const { estado, datos } = await apiServidor<Datos>(Astro.request, "/api/admin/correos");
+if (estado === 401) return Astro.redirect("/ingresar");
+if (!datos) Astro.response.status = estado === 403 ? 403 : 502;
+
+const tipos: Record<string, string> = { novedades: "Novedades", recordatorio: "Recordatorio", activacion: "Activación" };
+const total30 = datos?.ultimos30.reduce((s, t) => s + t.n, 0) ?? 0;
+---
+<Base title="Correos | Rifa Clara" description="Control de los correos a organizadores." noindex>
+  <section class="grid gap-8 py-6">
+    <div class="grid gap-1">
+      <h1 class="text-4xl font-semibold tracking-tight">Correos</h1>
+      <p class="text-sm text-muted">
+        <a href="/panel" class="underline hover:text-ink">Volver al panel</a> · <a href="/panel/novedades" class="underline hover:text-ink">Correo de novedades</a>
+      </p>
+    </div>
+
+    {!datos && (
+      <p class="rounded-2xl border border-line bg-surface p-8 text-muted">
+        {estado === 403 ? "Esta página es solo para quien administra Rifa Clara." : "No pudimos cargar los datos. Intenta de nuevo en unos minutos."}
+      </p>
+    )}
+
+    {datos && (
+      <>
+        <p class="max-w-[70ch] leading-relaxed text-muted">
+          Novedades, recordatorios y activación siguen una sola regla: cada persona recibe como máximo un correo cada
+          {" "}{datos.ajustes.descansoDias} días, nunca si se dio de baja y ninguno mientras estén en pausa. Los enlaces para entrar a la cuenta no cuentan.
+        </p>
+
+        <form data-ajustes class="grid gap-4 rounded-2xl border border-line bg-surface p-5 sm:grid-cols-[auto_auto_1fr] sm:items-end">
+          <label class="flex items-center gap-3 font-semibold">
+            <input type="checkbox" name="pausados" checked={datos.ajustes.pausados} class="size-5 accent-[var(--color-danger)]" />
+            Pausar todos los correos
+          </label>
+          <label class="grid gap-1 text-sm">
+            <span class="font-semibold">Días entre correos a una persona</span>
+            <input type="number" name="descansoDias" min={datos.descanso.minimo} max={datos.descanso.maximo} value={datos.ajustes.descansoDias}
+              class="w-28 rounded-lg border border-line bg-bg px-3 py-2 font-mono" />
+          </label>
+          <div class="flex flex-wrap items-center gap-3">
+            <button class="rounded-xl bg-accent px-5 py-2.5 font-semibold text-accent-ink hover:brightness-110 disabled:opacity-60">Guardar</button>
+            <span data-mensaje aria-live="polite" class="text-sm"></span>
+          </div>
+        </form>
+
+        <ul class="grid gap-3 sm:grid-cols-3">
+          <li class="grid gap-1 rounded-2xl border border-line bg-surface p-5">
+            <span class="text-sm text-muted">Enviados en 30 días</span>
+            <b class="font-mono text-3xl">{total30}</b>
+            <span class="text-xs text-muted">{datos.ultimos30.map((t) => `${tipos[t.tipo] ?? t.tipo}: ${t.n}${t.fallidos ? ` (${t.fallidos} fallidos)` : ""}`).join(" · ") || "Ninguno"}</span>
+          </li>
+          <li class="grid gap-1 rounded-2xl border border-line bg-surface p-5">
+            <span class="text-sm text-muted">Personas en descanso</span>
+            <b class="font-mono text-3xl">{datos.enDescanso}</b>
+            <span class="text-xs text-muted">recibieron un correo en los últimos {datos.ajustes.descansoDias} días</span>
+          </li>
+          <li class="grid gap-1 rounded-2xl border border-line bg-surface p-5">
+            <span class="text-sm text-muted">Dados de baja</span>
+            <b class="font-mono text-3xl">{datos.bajas}</b>
+            <span class="text-xs text-muted">no reciben ninguno de estos correos</span>
+          </li>
+        </ul>
+
+        <div class="grid gap-3">
+          <h2 class="text-xl font-semibold">Próxima pasada · {fechaChile(datos.proximaPasada)}</h2>
+          {datos.ajustes.pausados ? (
+            <p class="rounded-2xl border border-dashed border-danger p-5 text-danger">En pausa: no saldrá ningún correo.</p>
+          ) : datos.proximos.length === 0 ? (
+            <p class="rounded-2xl border border-dashed border-line p-5 text-muted">Con los datos de ahora, no saldría ningún correo.</p>
+          ) : (
+            <ul class="grid gap-1 rounded-2xl border border-line bg-surface p-5 text-sm">
+              {datos.proximos.map((p) => <li><span class="font-mono">{p.email}</span> <span class="text-muted">· {tipos[p.tipo]} · {p.asunto}</span></li>)}
+            </ul>
+          )}
+          <p class="text-xs text-muted">Vista previa con los datos de este momento: puede cambiar si alguien crea una rifa o se da de baja antes de la pasada.</p>
+        </div>
+
+        <div class="grid gap-3">
+          <h2 class="text-xl font-semibold">Historial</h2>
+          {datos.historial.length === 0 ? (
+            <p class="rounded-2xl border border-dashed border-line p-5 text-muted">Todavía no se envía ningún correo.</p>
+          ) : (
+            <div class="overflow-x-auto rounded-2xl border border-line bg-surface">
+              <table class="w-full min-w-[640px] text-left text-sm">
+                <thead class="bg-salvia text-xs text-muted uppercase"><tr><th class="px-4 py-2">Fecha</th><th class="px-4 py-2">Para</th><th class="px-4 py-2">Tipo</th><th class="px-4 py-2">Asunto</th></tr></thead>
+                <tbody>
+                  {datos.historial.map((h) => (
+                    <tr class="border-t border-line">
+                      <td class="px-4 py-2 whitespace-nowrap text-muted">{fechaChile(h.enviadoEn)}</td>
+                      <td class="px-4 py-2 font-mono">{h.email}</td>
+                      <td class="px-4 py-2">{tipos[h.tipo] ?? h.tipo}{!h.ok && <span class="text-danger"> · falló</span>}</td>
+                      <td class="px-4 py-2 text-muted">{h.asunto}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </>
+    )}
+  </section>
+</Base>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>("[data-ajustes]");
+  form?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const mensaje = form.querySelector<HTMLElement>("[data-mensaje]")!;
+    const boton = form.querySelector("button")!;
+    const pausados = (form.elements.namedItem("pausados") as HTMLInputElement).checked;
+    const descansoDias = Number((form.elements.namedItem("descansoDias") as HTMLInputElement).value);
+    boton.disabled = true;
+    try {
+      const res = await fetch("/api/admin/correos/ajustes", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ pausados, descansoDias }) });
+      const datos = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(datos.error ?? "No se pudo guardar");
+      mensaje.className = "text-sm text-ok";
+      mensaje.textContent = "Guardado.";
+      setTimeout(() => location.reload(), 800);
+    } catch (err) {
+      mensaje.className = "text-sm text-danger";
+      mensaje.textContent = (err as Error).message;
+      boton.disabled = false;
+    }
+  });
+</script>

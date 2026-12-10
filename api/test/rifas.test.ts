@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { baseDeSlug, esquemaEdicion, esquemaNuevaRifa, numerosDeRifa, revisarEdicion } from "../src/rifas-esquema";
 import { aleatorio } from "../src/auth";
 import { tieneLimite } from "@rifaclara/shared";
-import { correoNovedades, correoRecordatorio } from "../src/correos-organizador";
+import { correoActivacion, correoNovedades, correoRecordatorio } from "../src/correos-organizador";
 
 const enUnaSemana = Math.floor(Date.now() / 1000) + 7 * 86400;
 const valida = {
@@ -130,5 +130,12 @@ describe("correos a organizadores", () => {
   });
   it("las novedades dicen que las rifas actuales siguen sin límite", () => {
     expect(correoNovedades(sitio).texto).toContain("Tus rifas actuales no cambian");
+  });
+  it("la activación lleva a crear la rifa y dice cuánto es gratis", () => {
+    const c = correoActivacion(sitio);
+    expect(c.html).toContain(`${sitio}/panel/nueva`);
+    expect(c.texto).toContain(`${sitio}/panel/nueva`);
+    expect(c.texto).toContain("los primeros 30 números reservados no cuestan nada");
+    expect(c.texto).toContain("Es el único correo");
   });
 });

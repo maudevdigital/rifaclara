@@ -29,7 +29,7 @@ if (!datos) Astro.response.status = estado === 403 ? 403 : 502;
     {datos && (
       <>
         <p class="text-muted">
-          Va a quienes ya tenían rifas antes del límite de ventas gratis, sin las cuentas de prueba. Cada persona lo recibe una sola vez.
+          Va a quienes ya tenían rifas antes del límite de ventas gratis, sin las cuentas de prueba. Cada persona lo recibe una sola vez, y quedan fuera quienes se dieron de baja o recibieron otro correo hace poco (ver <a href="/panel/correos" class="underline hover:text-ink">Correos</a>).
           {datos.enviados > 0 && <> Ya se envió a {datos.enviados === 1 ? "1 persona" : `${datos.enviados} personas`}.</>}
         </p>
 
