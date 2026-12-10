@@ -55,14 +55,22 @@ export const requiereUsuario: MiddlewareHandler<Entorno> = async (c, next) => {
   await next();
 };
 
-const esquemaEnlace = z.object({ email: z.string().trim().toLowerCase().email("Revisa el correo: no parece válido").max(120) });
+/** Origen y página de llegada: texto corto y sin caracteres raros, o null si no sirve. */
+const textoOrigen = (max: number) =>
+  z.unknown().transform((v) => (typeof v === "string" && /^[\w.:\-/]{1,200}$/.test(v) ? v.slice(0, max) : null));
+
+export const esquemaEnlace = z.object({
+  email: z.string().trim().toLowerCase().email("Revisa el correo: no parece válido").max(120),
+  origen: textoOrigen(60).optional(),
+  llegada: textoOrigen(80).optional(),
+});
 
 export const auth = new Hono<Entorno>();
 
 auth.post("/enlace", async (c) => {
   const datos = esquemaEnlace.safeParse(await c.req.json().catch(() => null));
   if (!datos.success) return c.json({ error: datos.error.issues[0]?.message ?? "Datos inválidos" }, 400);
-  const { email } = datos.data;
+  const { email, origen = null, llegada = null } = datos.data;
   const ip = c.req.header("cf-connecting-ip") ?? "local";
   const [porIp, porEmail] = await Promise.all([
     c.env.LIMITE_FORMULARIOS.limit({ key: `enlace:${ip}` }),
@@ -71,8 +79,8 @@ auth.post("/enlace", async (c) => {
   if (!porIp.success || !porEmail.success) return c.json({ error: "Pediste varios enlaces seguidos. Espera un minuto." }, 429);
 
   const token = aleatorio();
-  await c.env.DB.prepare("INSERT INTO enlaces_ingreso (token_hash, email, vence_en, creado_en) VALUES (?, ?, ?, ?)")
-    .bind(await sha256(token), email, ahora() + DURACION_ENLACE, ahora())
+  await c.env.DB.prepare("INSERT INTO enlaces_ingreso (token_hash, email, vence_en, creado_en, origen, llegada) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(await sha256(token), email, ahora() + DURACION_ENLACE, ahora(), origen, llegada)
     .run();
   const enlace = `${c.env.SITIO}/ingresar/verificar?token=${token}`;
 
@@ -100,15 +108,16 @@ auth.post("/verificar", async (c) => {
   const hash = await sha256(token.data.token);
   // El UPDATE condicionado hace que el enlace sirva una sola vez aunque lleguen dos clics juntos.
   const usado = await c.env.DB.prepare(
-    "UPDATE enlaces_ingreso SET usado_en = ? WHERE token_hash = ? AND usado_en IS NULL AND vence_en > ? RETURNING email",
-  ).bind(ahora(), hash, ahora()).first<{ email: string }>();
+    "UPDATE enlaces_ingreso SET usado_en = ? WHERE token_hash = ? AND usado_en IS NULL AND vence_en > ? RETURNING email, origen, llegada",
+  ).bind(ahora(), hash, ahora()).first<{ email: string; origen: string | null; llegada: string | null }>();
   if (!usado) return c.json({ error: "El enlace venció o ya se usó. Pide uno nuevo." }, 400);
 
+  // El origen solo se guarda al crear la cuenta: los ingresos siguientes no lo cambian.
   const usuario = await c.env.DB.prepare(
-    `INSERT INTO usuarios (id, email, alias, creado_en, ultimo_ingreso) VALUES (?, ?, ?, ?, ?)
+    `INSERT INTO usuarios (id, email, alias, creado_en, ultimo_ingreso, origen, llegada) VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (email) DO UPDATE SET ultimo_ingreso = excluded.ultimo_ingreso
      RETURNING id`,
-  ).bind(crypto.randomUUID(), usado.email, generarId(8), ahora(), ahora()).first<{ id: string }>();
+  ).bind(crypto.randomUUID(), usado.email, generarId(8), ahora(), ahora(), usado.origen, usado.llegada).first<{ id: string }>();
 
   const sesion = aleatorio();
   await c.env.DB.prepare("INSERT INTO sesiones (id_hash, usuario_id, vence_en, creado_en) VALUES (?, ?, ?, ?)")

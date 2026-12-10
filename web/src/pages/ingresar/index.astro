@@ -20,6 +20,7 @@ const campo = "w-full rounded-lg border border-line bg-bg px-3 py-3 text-ink foc
 </Base>
 
 <script>
+  import { leerLlegada } from "../../lib/llegada";
   const form = document.querySelector<HTMLFormElement>("[data-ingresar]")!;
   const mensaje = form.querySelector<HTMLElement>("[data-mensaje]")!;
   const boton = form.querySelector("button")!;
@@ -31,7 +32,7 @@ const campo = "w-full rounded-lg border border-line bg-bg px-3 py-3 text-ink foc
     mensaje.className = "min-h-5 text-sm text-muted";
     mensaje.textContent = "Enviando…";
     try {
-      const res = await fetch("/api/auth/enlace", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email }) });
+      const res = await fetch("/api/auth/enlace", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, ...leerLlegada() }) });
       const datos = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(datos.error ?? "No se pudo enviar");
       mensaje.className = "min-h-5 text-sm text-ok";

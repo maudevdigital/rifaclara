@@ -1,0 +1,72 @@
+---
+import Base from "../../layouts/Base.astro";
+import { apiServidor } from "../../lib/api-servidor";
+import { fechaChile } from "../../lib/formato";
+
+export const prerender = false;
+
+interface Datos {
+  altas: { email: string; creadoEn: number; origen: string | null; llegada: string | null; rifas: number; vendidos: number }[];
+  porOrigen: { origen: string; altas: number; conRifa: number }[];
+}
+const { estado, datos } = await apiServidor<Datos>(Astro.request, "/api/admin/altas");
+if (estado === 401) return Astro.redirect("/ingresar");
+if (!datos) Astro.response.status = estado === 403 ? 403 : 502;
+
+const nombreOrigen = (o: string | null) =>
+  o === null ? "sin dato" : o === "com.google.android.gm" ? "Gmail (app)" : o === "directo" ? "directo o WhatsApp" : o;
+---
+<Base title="Altas | Rifa Clara" description="Cuentas nuevas y por dónde llegaron." noindex>
+  <section class="grid gap-8 py-6">
+    <div class="grid gap-1">
+      <h1 class="text-4xl font-semibold tracking-tight">Altas</h1>
+      <p class="text-sm text-muted"><a href="/panel" class="underline hover:text-ink">Volver al panel</a></p>
+    </div>
+
+    {!datos && (
+      <p class="rounded-2xl border border-line bg-surface p-8 text-muted">
+        {estado === 403 ? "Esta página es solo para quien administra Rifa Clara." : "No pudimos cargar los datos. Intenta de nuevo en unos minutos."}
+      </p>
+    )}
+
+    {datos && (
+      <>
+        <p class="max-w-[70ch] leading-relaxed text-muted">
+          Por dónde llegó cada cuenta la primera vez que visitó el sitio: el sitio anterior y la primera página que vio. WhatsApp y
+          las direcciones escritas a mano no dejan rastro, así que aparecen como «directo». Las cuentas creadas antes del 10 de
+          diciembre de 2026 no tienen dato. No incluye cuentas de prueba.
+        </p>
+
+        <ul class="grid gap-3 sm:grid-cols-3">
+          {datos.porOrigen.map((o) => (
+            <li class="grid gap-1 rounded-2xl border border-line bg-surface p-5">
+              <span class="text-sm text-muted">{nombreOrigen(o.origen === "sin dato" ? null : o.origen)}</span>
+              <b class="font-mono text-3xl">{o.altas}</b>
+              <span class="text-xs text-muted">{o.conRifa} con alguna rifa</span>
+            </li>
+          ))}
+        </ul>
+
+        <div class="overflow-x-auto rounded-2xl border border-line bg-surface">
+          <table class="w-full min-w-[720px] text-left text-sm">
+            <thead class="bg-salvia text-xs text-muted uppercase">
+              <tr><th class="px-4 py-2">Alta</th><th class="px-4 py-2">Cuenta</th><th class="px-4 py-2">Llegó desde</th><th class="px-4 py-2">Primera página</th><th class="px-4 py-2 text-right">Rifas</th><th class="px-4 py-2 text-right">Vendidos</th></tr>
+            </thead>
+            <tbody>
+              {datos.altas.map((a) => (
+                <tr class="border-t border-line">
+                  <td class="px-4 py-2 whitespace-nowrap text-muted">{fechaChile(a.creadoEn)}</td>
+                  <td class="px-4 py-2 font-mono">{a.email}</td>
+                  <td class="px-4 py-2">{nombreOrigen(a.origen)}</td>
+                  <td class="px-4 py-2 font-mono text-muted">{a.llegada ?? "—"}</td>
+                  <td class="px-4 py-2 text-right font-mono">{a.rifas}</td>
+                  <td class="px-4 py-2 text-right font-mono">{a.vendidos}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </>
+    )}
+  </section>
+</Base>

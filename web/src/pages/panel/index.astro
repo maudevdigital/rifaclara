@@ -32,8 +32,8 @@ const etiquetas: Record<string, [string, string]> = {
         <h1 class="text-4xl font-semibold tracking-tight">Mis rifas</h1>
         <p class="text-sm text-muted">
           {yo.datos.usuario.email}
-          {yo.datos.admin && <> · <a href="/panel/denuncias" class="underline hover:text-ink">Denuncias</a> · <a href="/panel/correos" class="underline hover:text-ink">Correos</a></>}
-          · <button data-salir type="button" class="underline hover:text-ink">Salir</button>
+          {yo.datos.admin && <> · <a href="/panel/denuncias" class="underline hover:text-ink">Denuncias</a> · <a href="/panel/correos" class="underline hover:text-ink">Correos</a> · <a href="/panel/altas" class="underline hover:text-ink">Altas</a></>}
+          {" "}· <button data-salir type="button" class="underline hover:text-ink">Salir</button>
         </p>
       </div>
       <a href="/panel/nueva" class="rounded-xl bg-accent px-6 py-3 font-semibold text-accent-ink hover:brightness-110">Crear rifa</a>

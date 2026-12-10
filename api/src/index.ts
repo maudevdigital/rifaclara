@@ -13,6 +13,7 @@ import { denuncias } from "./denuncias";
 import { procesarSellos } from "./registro";
 import { plus } from "./plus";
 import { admin, enviarCorreosDelDia } from "./correos-organizador";
+import { altas } from "./altas";
 import { bajas } from "./envios";
 
 // Sin ruta pública: todo llega desde rifaclara-web por el service binding API,
@@ -45,6 +46,7 @@ app.route("/denuncias", denuncias);
 app.route("/sorteos", sorteos);
 app.route("/plus", plus);
 app.route("/admin", admin);
+app.route("/admin", altas);
 app.route("/correos", bajas);
 app.route("/lista-espera", listaEspera);
 

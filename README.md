@@ -104,3 +104,14 @@ diario de las 14:00 UTC). Todos pasan por una sola regla en `api/src/envios.ts`:
 Cada envío queda en la tabla `correos`. En `/panel/correos` (solo
 `ADMIN_CORREO`) se ven los ajustes, lo que saldría en la próxima pasada y el
 historial.
+
+## Por dónde llegan las cuentas
+
+La primera visita de cada navegador queda en `localStorage` (`rc_llegada`): el
+sitio anterior o `utm_source`, y la primera página (de `/r/` y `/guias/`, entera;
+del resto, solo la sección). Se envía al pedir el enlace de ingreso y pasa a la
+cuenta al crearla (`usuarios.origen` y `usuarios.llegada`). En `/panel/altas`
+(solo `ADMIN_CORREO`) se ven las cuentas con su origen, sus rifas y cuántos
+números vendieron. WhatsApp no envía el sitio anterior, así que sus visitas
+aparecen como `directo`: para medir una campaña, usa `?utm_source=...` en el
+enlace.
