@@ -22,7 +22,7 @@ const ventajas = [
   { t: "Control de pagos sin planillas", d: "Ves quién pagó, quién está pendiente y cuánto llevas. Nadie puede comprar dos veces el mismo número.", icono: '<path d="M8 5H6a1 1 0 00-1 1v14a1 1 0 001 1h12a1 1 0 001-1V6a1 1 0 00-1-1h-2"/><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M9 14l2 2 4-4"/>' },
   { t: "El dinero va directo a ti", d: "Rifa Clara no toca la plata de tu rifa ni cobra comisión por venta. Crear tu rifa es gratis.", icono: '<path d="M4 7h15a1 1 0 011 1v10a1 1 0 01-1 1H5a1 1 0 01-1-1z"/><path d="M4 7V6a2 2 0 012-2h11"/><circle cx="16" cy="13" r="1.2"/>' },
   { t: "Sorteo en vivo en pantalla completa", d: "Proyéctalo en el evento o transmítelo por Instagram: los números ganadores aparecen uno por uno.", icono: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4M10.5 7.5v5l4-2.5z"/>' },
-  { t: "También en papel", d: "Descarga el talonario en PDF con colilla y QR para vender en persona, y lleva todo en un solo lugar.", icono: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="7" rx="1.5"/><path d="M7 14h10v7H7z"/>' },
+  { t: "También en papel", d: "Imprime el talonario de tu rifa con colilla y un QR a la grilla. Lo que vendes en persona lo anotas en el panel y entra al mismo sorteo.", icono: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="7" rx="1.5"/><path d="M7 14h10v7H7z"/>' },
 ];
 
 const comparacion = [
@@ -206,7 +206,7 @@ const jsonLd = [
     </div>
     <ul class="grid gap-4 md:grid-cols-3">
       {guias.map((g) => (
-        <li><a href={`/guias/${g.id}`} class="grid h-full content-start gap-2 rounded-2xl border border-line bg-surface p-5 hover:border-accent"><b class="leading-snug">{g.data.titulo}</b><span class="text-sm text-muted">{g.data.descripcion}</span></a></li>
+        <li><a href={`/guias/${g.id}`} class="grid h-full content-start gap-2 rounded-2xl border border-line bg-surface p-5 hover:border-accent">{g.data.interactivo && <span class="justify-self-start rounded-full bg-ok-soft px-2.5 py-0.5 font-mono text-xs text-ok">{g.data.interactivo}</span>}<b class="leading-snug">{g.data.titulo}</b><span class="text-sm text-muted">{g.data.descripcion}</span></a></li>
       ))}
     </ul>
   </section>

@@ -14,6 +14,8 @@ export interface DatosPlantilla {
   papel: Papel;
   /** Enlace para el QR (WhatsApp, Instagram…). Vacío = sin QR. */
   qr: string;
+  /** Números a imprimir, ya con su ancho. Si falta, todos de `desde` a `hasta`. */
+  numeros?: string[];
 }
 
 // Tamaños en puntos (1 mm = 2,835 pt). Oficio chileno: 216 × 330 mm.
@@ -93,7 +95,7 @@ export async function generarPlantilla(d: DatosPlantilla): Promise<{ bytes: Uint
   const w = (papel.ancho - 2 * MARGEN - SEPARACION * (COLUMNAS - 1)) / COLUMNAS;
   const h = (papel.alto - 2 * MARGEN - SEPARACION * (papel.filas - 1)) / papel.filas;
   const colilla = w * 0.3;
-  const numeros = numerosDe(d.desde, d.hasta);
+  const numeros = d.numeros ?? numerosDe(d.desde, d.hasta);
   const porHoja = boletosPorHoja(d.papel);
   // Se calculan una vez: todos los boletos comparten los textos.
   const pad = 8;

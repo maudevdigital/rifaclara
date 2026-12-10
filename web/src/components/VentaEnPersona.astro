@@ -1,0 +1,159 @@
+---
+/**
+ * Puente entre el papel y la rifa online, en el panel del organizador:
+ * el talonario de esta rifa (con sus datos y un QR a la página pública) y
+ * el formulario para anotar lo vendido en persona, que entra a la misma grilla.
+ */
+import { VENTAS_GRATIS } from "@rifaclara/shared";
+import { fechaChile, pesos } from "../lib/formato";
+import { nombrePremio } from "../lib/sorteo-remoto";
+
+interface Props {
+  rifa: {
+    id: string; slug: string; titulo: string; premios: string[]; precio: number; desde: number; hasta: number;
+    cierreEn: number; zonaHoraria: string; mediosPago: string; cupoGratis: number | null;
+  };
+  tomados: string[];
+}
+const { rifa: r, tomados } = Astro.props;
+const total = r.hasta - r.desde + 1;
+const libres = total - tomados.length;
+const talonario = {
+  slug: r.slug,
+  titulo: r.titulo,
+  premios: r.premios.slice(0, 3).map((p, i) => (r.premios.length > 1 ? `${nombrePremio(i)}: ${p}` : p)).join("\n"),
+  valor: pesos(r.precio),
+  fecha: fechaChile(r.cierreEn, r.zonaHoraria),
+  contacto: r.mediosPago.replace(/\s+/g, " ").slice(0, 140),
+  qr: new URL(`/r/${r.slug}`, Astro.url).href,
+  desde: r.desde,
+  hasta: r.hasta,
+  tomados,
+};
+const sinCupo = r.cupoGratis === 0;
+---
+<section id="en-persona" class="grid scroll-mt-6 gap-4 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+  <div class="grid gap-1">
+    <h2 class="text-xl font-semibold">Vender en persona</h2>
+    <p class="max-w-[70ch] text-sm leading-relaxed text-muted">
+      Imprime el talonario de esta rifa y anota aquí cada número que vendas en papel: queda tomado en la grilla, nadie más puede reservarlo online y entra al sorteo como cualquier otro.
+    </p>
+  </div>
+
+  <div class="grid gap-4 lg:grid-cols-2">
+    <div data-talonario={JSON.stringify(talonario)} class="grid content-start gap-3 rounded-xl bg-salvia p-4">
+      <b>Talonario en PDF</b>
+      <p class="text-sm text-muted">Con el nombre, los premios, el valor, la fecha y tus datos de pago. El QR lleva a la página de la rifa, donde quien compra ve la grilla y el sorteo.</p>
+      <div class="flex flex-wrap items-end gap-3">
+        <label class="grid gap-1 text-sm">
+          <span class="font-semibold">Papel</span>
+          <select name="papel" class="rounded-lg border border-line bg-bg px-3 py-2">
+            <option value="carta">Carta</option>
+            <option value="oficio">Oficio</option>
+            <option value="a4">A4</option>
+          </select>
+        </label>
+        <label class="flex items-center gap-2 pb-2 text-sm">
+          <input name="soloLibres" type="checkbox" checked={tomados.length > 0} disabled={tomados.length === 0} class="size-4 accent-[var(--color-accent)]" />
+          Solo los {libres} números libres
+        </label>
+      </div>
+      <button data-descargar type="button" class="justify-self-start rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-accent-ink hover:brightness-110 disabled:cursor-wait disabled:opacity-60">Descargar talonario</button>
+      <p data-mensaje-talonario aria-live="polite" class="min-h-5 text-xs text-muted">Los números que se vendan online después de imprimir no se pueden anotar en papel: el panel te avisa si alguno ya está tomado.</p>
+    </div>
+
+    <form data-venta={r.id} class="grid content-start gap-3 rounded-xl bg-salvia p-4">
+      <b>Anotar una venta</b>
+      <label class="grid gap-1 text-sm">
+        <span class="font-semibold">Números vendidos</span>
+        <input name="numeros" required inputmode="numeric" autocomplete="off" placeholder="7 12 45" class="rounded-lg border border-line bg-bg px-3 py-2 font-mono" />
+      </label>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <label class="grid gap-1 text-sm">
+          <span class="font-semibold">Nombre</span>
+          <input name="nombre" required maxlength="60" autocomplete="off" class="rounded-lg border border-line bg-bg px-3 py-2" />
+        </label>
+        <label class="grid gap-1 text-sm">
+          <span class="font-semibold">WhatsApp <span class="font-normal text-muted">(para avisar si gana)</span></span>
+          <input name="telefono" type="tel" inputmode="tel" autocomplete="off" placeholder="+56 9 1234 5678" class="rounded-lg border border-line bg-bg px-3 py-2" />
+        </label>
+      </div>
+      <label class="flex items-center gap-2 text-sm">
+        <input name="pagada" type="checkbox" checked class="size-4 accent-[var(--color-accent)]" />
+        Ya me pagó
+        <span class="text-muted">(si no, queda por confirmar hasta el cierre)</span>
+      </label>
+      {r.cupoGratis !== null && (
+        <p class="text-xs text-muted">
+          {sinCupo
+            ? <>Tu rifa ya usó los {VENTAS_GRATIS} números gratis. <a href="#plus" class="font-semibold text-accent underline">Activa Plus</a> para seguir anotando ventas.</>
+            : <>Las ventas en persona cuentan para los {VENTAS_GRATIS} números gratis, igual que las online: te {r.cupoGratis === 1 ? "queda 1" : `quedan ${r.cupoGratis}`}.</>}
+        </p>
+      )}
+      <button disabled={sinCupo} class="justify-self-start rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-accent-ink hover:brightness-110 disabled:opacity-60">Anotar venta</button>
+      <p data-mensaje-venta aria-live="polite" class="min-h-5 text-sm"></p>
+    </form>
+  </div>
+</section>
+
+<script>
+  import type { Papel } from "../lib/plantilla-pdf";
+
+  const caja = document.querySelector<HTMLElement>("[data-talonario]");
+  if (caja) {
+    const datos = JSON.parse(caja.dataset.talonario!) as {
+      slug: string; titulo: string; premios: string; valor: string; fecha: string; contacto: string; qr: string; desde: number; hasta: number; tomados: string[];
+    };
+    const boton = caja.querySelector<HTMLButtonElement>("[data-descargar]")!;
+    const mensaje = caja.querySelector<HTMLElement>("[data-mensaje-talonario]")!;
+    boton.addEventListener("click", async () => {
+      boton.disabled = true;
+      mensaje.textContent = "Armando el PDF…";
+      try {
+        const { generarPlantilla, numerosDe } = await import("../lib/plantilla-pdf");
+        const soloLibres = caja.querySelector<HTMLInputElement>('[name="soloLibres"]')!.checked;
+        const tomados = new Set(datos.tomados);
+        const numeros = numerosDe(datos.desde, datos.hasta).filter((n) => !soloLibres || !tomados.has(n));
+        const papel = caja.querySelector<HTMLSelectElement>('[name="papel"]')!.value as Papel;
+        const { bytes, hojas } = await generarPlantilla({ ...datos, papel, numeros });
+        const enlace = Object.assign(document.createElement("a"), {
+          href: URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/pdf" })),
+          download: `talonario-${datos.slug}.pdf`,
+        });
+        enlace.click();
+        setTimeout(() => URL.revokeObjectURL(enlace.href), 10_000);
+        mensaje.textContent = `Listo: ${numeros.length} boletos en ${hojas} ${hojas === 1 ? "hoja" : "hojas"}. Imprime en tamaño real (100 %).`;
+      } catch {
+        mensaje.textContent = "No se pudo armar el PDF. Intenta de nuevo.";
+      } finally {
+        boton.disabled = false;
+      }
+    });
+  }
+
+  const form = document.querySelector<HTMLFormElement>("[data-venta]");
+  form?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const mensaje = form.querySelector<HTMLElement>("[data-mensaje-venta]")!;
+    const boton = form.querySelector("button")!;
+    const f = new FormData(form);
+    const numeros = String(f.get("numeros")).split(/\D+/).filter(Boolean);
+    boton.disabled = true;
+    mensaje.className = "min-h-5 text-sm text-muted";
+    mensaje.textContent = "Anotando…";
+    try {
+      const res = await fetch(`/api/reservas/en-persona/${form.dataset.venta}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ numeros, nombre: f.get("nombre"), telefono: f.get("telefono") ?? "", pagada: f.get("pagada") === "on" }),
+      });
+      const datos = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(datos.error ?? "No se pudo anotar la venta");
+      location.href = `${location.pathname}?venta=${encodeURIComponent(datos.codigo)}#en-persona`;
+    } catch (err) {
+      mensaje.className = "min-h-5 text-sm text-danger";
+      mensaje.textContent = (err as Error).message;
+      boton.disabled = false;
+    }
+  });
+</script>

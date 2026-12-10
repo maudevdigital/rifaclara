@@ -5,15 +5,16 @@ import { fechaChile, pesos } from "../../../lib/formato";
 import { nombrePremio } from "../../../lib/sorteo-remoto";
 import { AVISO_VENTAS, tramoPara, VENTAS_GRATIS } from "@rifaclara/shared";
 import PanelPlus from "../../../components/PanelPlus.astro";
+import VentaEnPersona from "../../../components/VentaEnPersona.astro";
 
 export const prerender = false;
 
 interface Reserva {
-  codigo: string; nombre: string; telefono: string; numeros: string[];
+  codigo: string; nombre: string; telefono: string; numeros: string[]; origen: "online" | "persona";
   estado: "pendiente" | "pagada" | "vencida" | "liberada"; venceEn: number; creadoEn: number; pagadaEn: number | null;
 }
 interface Datos {
-  rifa: { id: string; slug: string; titulo: string; estado: string; precio: number; desde: number; hasta: number; cierreEn: number; zonaHoraria: string; premios: string[]; foto: string | null; og: string | null; pagado: number; conVentas: boolean; plus: boolean; organizador: string | null; cupoGratis: number | null };
+  rifa: { id: string; slug: string; titulo: string; estado: string; precio: number; desde: number; hasta: number; cierreEn: number; zonaHoraria: string; premios: string[]; mediosPago: string; foto: string | null; og: string | null; pagado: number; conVentas: boolean; plus: boolean; organizador: string | null; cupoGratis: number | null };
   sorteo: { id: string; estado: string; ronda: number; momento: number; numerosEnSorteo: number; huella: string } | null;
   ganadores: { premio: number; numero: string; nombre: string | null; telefono: string | null; codigo: string | null }[];
   reservas: Reserva[];
@@ -38,6 +39,7 @@ const etiqueta = {
 const tramo = r ? tramoPara(total) : null;
 const falta = tramo && r ? Math.max(tramo.precio - r.pagado, 0) : 0;
 const pago = Astro.url.searchParams.get("pago") ?? (Astro.url.searchParams.has("editada") ? "editada" : null);
+const venta = Astro.url.searchParams.get("venta");
 const avisosPago: Record<string, [string, string]> = {
   pagado: ["¡Pago recibido! Tu rifa ya está publicada.", "bg-ok-soft text-ok"],
   editada: ["Cambios guardados. Quedaron anotados en el registro público de la rifa.", "bg-ok-soft text-ok"],
@@ -70,6 +72,7 @@ const whatsapp = (x: Reserva) =>
       {pago && avisosPago[pago] && (
         <p class:list={["rounded-xl px-4 py-3 text-sm font-semibold", avisosPago[pago][1]]}>{avisosPago[pago][0]}</p>
       )}
+      {venta && <p class="rounded-xl bg-ok-soft px-4 py-3 text-sm font-semibold text-ok">Venta anotada con el boleto {venta}. Sus números ya están tomados en la grilla.</p>}
       {r.estado === "pago_pendiente" && tramo && falta > 0 && (
         <div class="grid gap-3 rounded-2xl bg-pick p-5 text-pick-ink sm:p-6">
           <b class="font-display text-xl">Tu rifa está lista. Falta el pago para publicarla.</b>
@@ -124,6 +127,8 @@ const whatsapp = (x: Reserva) =>
 
       {r.estado !== "pago_pendiente" && r.estado !== "cancelada" && <PanelPlus rifa={r} tomados={tomados} sorteo={datos!.sorteo} ganadores={datos!.ganadores} />}
 
+      {r.estado === "abierta" && <VentaEnPersona rifa={r} tomados={tomados} />}
+
       <div class="grid gap-3">
         <h2 class="text-xl font-semibold">Reservas</h2>
         {lista.length === 0 ? (
@@ -136,7 +141,7 @@ const whatsapp = (x: Reserva) =>
                 {lista.map((x) => (
                   <tr class="border-t border-line align-top">
                     <td class="px-3 py-2.5 font-mono text-xs whitespace-nowrap">{x.codigo}<br /><span class="text-muted">{hora(x.creadoEn)}</span></td>
-                    <td class="px-3 py-2.5">{x.nombre}<br /><a class="font-mono text-xs text-accent underline" href={whatsapp(x)} target="_blank" rel="noopener">+{x.telefono}</a></td>
+                    <td class="px-3 py-2.5">{x.nombre}{x.origen === "persona" && <span class="ml-1.5 rounded-full bg-salvia px-2 py-0.5 text-xs whitespace-nowrap text-muted">En persona</span>}<br />{x.telefono ? <a class="font-mono text-xs text-accent underline" href={whatsapp(x)} target="_blank" rel="noopener">+{x.telefono}</a> : <span class="text-xs text-muted">Sin WhatsApp</span>}</td>
                     <td class="px-3 py-2.5 font-mono">{x.numeros.join(" · ")}</td>
                     <td class="px-3 py-2.5 font-mono whitespace-nowrap">{pesos(x.numeros.length * r.precio)}</td>
                     <td class="px-3 py-2.5 whitespace-nowrap">

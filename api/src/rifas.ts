@@ -189,13 +189,14 @@ rifas.get("/:id/reservas", requiereUsuario, async (c) => {
     ganadores.push({ premio: g.premio, numero: g.nombre, nombre: p?.nombre ?? null, telefono: p?.telefono ?? null, codigo: p ? mostrarCodigo(p.codigo) : null });
   }
   const { results } = await c.env.DB.prepare(
-    `SELECT codigo, nombre, telefono, numeros, estado, vence_en AS venceEn, creado_en AS creadoEn, pagada_en AS pagadaEn
+    `SELECT codigo, nombre, telefono, numeros, estado, origen, vence_en AS venceEn, creado_en AS creadoEn, pagada_en AS pagadaEn
      FROM reservas WHERE rifa_id = ? ORDER BY (estado = 'pendiente') DESC, creado_en DESC LIMIT 500`,
   ).bind(r.id).all<{ codigo: string; numeros: string } & Record<string, unknown>>();
   return c.json({
     rifa: {
       id: r.id, slug: r.slug, titulo: r.titulo, estado: r.estado, precio: r.precio, desde: r.desde, hasta: r.hasta,
       cierreEn: r.cierre_en, zonaHoraria: r.zona_horaria, sorteoId: r.sorteo_id, premios: JSON.parse(r.premios) as string[],
+      mediosPago: r.medios_pago, whatsapp: r.whatsapp,
       foto: urlFoto(r.foto), og: urlFoto(r.og), pagado: await pagadoPorPublicacion(c.env.DB, r.id),
       conVentas: results.some((x) => x.estado === "pendiente" || x.estado === "pagada"),
       plus: !!r.plus_en, organizador: (await resumenOrganizador(c.env.DB, r.usuario_id))?.nombre ?? null,

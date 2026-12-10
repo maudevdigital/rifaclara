@@ -133,6 +133,69 @@ reservas.post("/rifa/:slug", async (c) => {
   return c.json({ codigo: mostrarCodigo(codigo) }, 201);
 });
 
+export const esquemaVentaEnPersona = z.object({
+  numeros: z.array(z.string().regex(/^\d{1,5}$/, "Revisa los números")).min(1, "Escribe al menos un número").max(200),
+  nombre: z.string().trim().min(2, "Escribe el nombre de quien compró").max(60),
+  // Opcional: en papel no siempre se anota, pero sin él no hay cómo avisar si gana.
+  telefono: z.string().default("").transform(normalizarTelefono)
+    .refine((t) => t === "" || /^\d{8,15}$/.test(t), "Revisa el WhatsApp: deben ser entre 8 y 15 dígitos, o déjalo vacío"),
+  pagada: z.boolean().default(true),
+});
+
+/**
+ * Venta en persona: el organizador anota números vendidos con el talonario.
+ * Mismas reglas que una reserva online (rango, número libre, rifa abierta y
+ * límite gratis), sin el tope por persona. Si no está pagada, la reserva dura
+ * hasta el cierre: quien organiza sabe a quién se la vendió.
+ */
+reservas.post("/en-persona/:rifaId", requiereUsuario, async (c) => {
+  const datos = esquemaVentaEnPersona.safeParse(await c.req.json().catch(() => null));
+  if (!datos.success) return c.json({ error: datos.error.issues[0]?.message ?? "Datos inválidos" }, 400);
+  const { nombre, telefono, pagada } = datos.data;
+
+  const r = await c.env.DB.prepare("SELECT * FROM rifas WHERE id = ? AND usuario_id = ?")
+    .bind(c.req.param("rifaId"), c.get("usuario")!.id).first<Rifa>();
+  if (!r) return c.json({ error: "No existe esa rifa en tu cuenta." }, 404);
+  if (r.estado !== "abierta" || ahora() >= r.cierre_en) return c.json({ error: "La rifa ya cerró: no se pueden anotar ventas." }, 409);
+  // En papel se escribe "7"; en la grilla es "007": se completa con ceros.
+  const ancho = String(r.hasta).length;
+  const numeros = [...new Set(datos.data.numeros.map((n) => String(Number(n)).padStart(ancho, "0")))];
+  const fuera = numeros.filter((n) => Number(n) < r.desde || Number(n) > r.hasta);
+  if (fuera.length) return c.json({ error: `${fuera.length === 1 ? "El número" : "Los números"} ${fuera.join(", ")} no ${fuera.length === 1 ? "es" : "son"} de esta rifa (va del ${r.desde} al ${r.hasta}).` }, 400);
+
+  await vencerReservas(c.env.DB, r.id);
+  const cupo = await cupoGratis(c.env.DB, r);
+  if (cupo !== null && numeros.length > cupo) {
+    return c.json({
+      error: cupo === 0
+        ? `Tu rifa llegó a los ${VENTAS_GRATIS} números gratis. Activa Plus para seguir anotando ventas.`
+        : `Te quedan ${cupo === 1 ? "1 número gratis" : `${cupo} números gratis`}. Para anotar más, activa Plus.`,
+      plus: true,
+    }, 409);
+  }
+
+  const codigo = generarId(10);
+  const t = ahora();
+  try {
+    await c.env.DB.batch([
+      c.env.DB.prepare(
+        `INSERT INTO reservas (codigo, rifa_id, nombre, telefono, numeros, estado, vence_en, creado_en, pagada_en, origen)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'persona')`,
+      ).bind(codigo, r.id, nombre, telefono, JSON.stringify([...numeros].sort()), pagada ? "pagada" : "pendiente", r.cierre_en, t, pagada ? t : null),
+      ...numeros.map((n) => c.env.DB.prepare("INSERT INTO numeros (rifa_id, numero, reserva_codigo) VALUES (?, ?, ?)").bind(r.id, n, codigo)),
+      await eventoRifa(c.env.DB, r.id, "venta_en_persona", { codigo, numeros, pagada }),
+    ]);
+  } catch (e) {
+    if (!String(e).includes("UNIQUE")) throw e;
+    const marcadores = numeros.map(() => "?").join(",");
+    const { results } = await c.env.DB.prepare(`SELECT numero FROM numeros WHERE rifa_id = ? AND numero IN (${marcadores})`)
+      .bind(r.id, ...numeros).all<{ numero: string }>();
+    const tomados = results.map((x) => x.numero);
+    return c.json({ error: `${tomados.length === 1 ? "El número" : "Los números"} ${tomados.join(", ")} ya ${tomados.length === 1 ? "está tomado" : "están tomados"} en la grilla. Revisa el talonario.`, tomados }, 409);
+  }
+  return c.json({ codigo: mostrarCodigo(codigo), numeros }, 201);
+});
+
 /** Boleto: quien tiene el código ve su reserva y cómo pagar. */
 reservas.get("/:codigo", async (c) => {
   const codigo = leerCodigo(c.req.param("codigo"));
@@ -164,7 +227,7 @@ reservas.get("/:codigo", async (c) => {
   return c.json({
     codigo: mostrarCodigo(codigo),
     nombre: fila.nombre,
-    telefono: `+${telefono.slice(0, -4).replace(/\d/g, "•")}${telefono.slice(-4)}`,
+    telefono: telefono ? `+${telefono.slice(0, -4).replace(/\d/g, "•")}${telefono.slice(-4)}` : null,
     estado,
     numeros,
     resultado,
