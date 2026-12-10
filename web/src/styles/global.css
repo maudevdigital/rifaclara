@@ -116,3 +116,9 @@
 .prosa td { font-variant-numeric: tabular-nums; }
 .prosa li:has(> input[type="checkbox"]) { list-style: none; margin-left: -1.3em; }
 .prosa input[type="checkbox"] { accent-color: var(--accent); margin-right: 0.5em; }
+/* Herramientas interactivas dentro de una guía: sin el estilo de texto corrido. */
+.prosa .interactivo { margin-block: 2em; }
+.prosa .interactivo ol, .prosa .interactivo ul { list-style: none; padding-left: 0; }
+.prosa .interactivo li + li { margin-top: 0; }
+.prosa .interactivo p, .prosa .interactivo li { color: var(--ink); }
+.prosa .interactivo code { padding: 0.5rem 0.75rem; border-radius: 0.5rem; font-size: 0.75rem; }

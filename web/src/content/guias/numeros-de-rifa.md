@@ -4,6 +4,15 @@ descripcion: Cuántos números poner, desde cuál partir, cómo imprimir el talo
 publicado: 2026-09-21
 herramienta: sorteo-de-rifa
 orden: 4
+actualizado: 2026-12-10
+relacionadas: [rifa-de-100-numeros, cuanto-cobrar-por-numero-de-rifa]
+preguntas:
+  - p: ¿Cuántos números debe tener una rifa?
+    r: "Los que tu grupo alcance a vender: cuenta cuántas personas venden y a cuántas llega cada una. Para la mayoría, 100 números es el punto de partida; más de 200 exige muchos vendedores."
+  - p: ¿Qué datos hay que anotar de cada número vendido?
+    r: "El número, el nombre, un teléfono para avisar si gana y si ya pagó. Sin teléfono no hay cómo contactar al ganador."
+  - p: ¿Cómo evito vender el mismo número dos veces?
+    r: "Con una sola lista para toda la rifa y un rango cerrado de números para cada vendedor. En una rifa online, la grilla no deja tomar un número que ya está reservado."
 ---
 
 Los números son el corazón de la rifa: son lo que la gente compra y lo único que importa el día del sorteo. Casi todos los problemas de una rifa —un número cobrado dos veces, un talonario perdido, un ganador que nadie ubica— nacen de cómo se numeró y se repartió. Esta guía ordena esa parte.

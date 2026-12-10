@@ -1,0 +1,93 @@
+---
+/**
+ * Sorteo verificable explicado paso a paso con el algoritmo real
+ * (@rifaclara/shared) y una ronda real de drand. Nada se guarda: es para entenderlo.
+ */
+import { sha256 } from "@rifaclara/shared";
+
+const lista = ["07", "12", "23", "31", "45", "58", "64", "77", "82", "99"];
+const huella = await sha256(lista.join("\n"));
+---
+<figure data-sorteo-demo class="interactivo grid gap-5 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+  <figcaption class="grid gap-1">
+    <b class="font-display text-lg">Pruébalo: un sorteo verificable en tres pasos</b>
+    <span class="text-sm text-muted">Usa el mismo cálculo que los sorteos de Rifa Clara. No se guarda nada.</span>
+  </figcaption>
+
+  <ol class="grid gap-5">
+    <li class="grid gap-2">
+      <span class="text-sm font-semibold"><span class="font-mono text-accent">1</span> · La lista de números pagados</span>
+      <textarea data-lista rows="2" spellcheck="false" class="rounded-lg border border-line bg-bg px-3 py-2 font-mono text-sm">{lista.join(" ")}</textarea>
+      <span class="text-xs text-muted">Separados por espacios. Prueba cambiar un solo número y mira la huella.</span>
+    </li>
+    <li class="grid gap-2">
+      <span class="text-sm font-semibold"><span class="font-mono text-accent">2</span> · La huella que sella la lista (SHA-256)</span>
+      <code data-huella class="rounded-lg bg-salvia px-3 py-2 font-mono text-xs break-all transition-colors">{huella}</code>
+      <span class="text-xs text-muted">Se publica antes del sorteo. Si alguien agrega, quita o cambia un número, la huella sale completamente distinta.</span>
+    </li>
+    <li class="grid gap-2">
+      <span class="text-sm font-semibold"><span class="font-mono text-accent">3</span> · Un número aleatorio que nadie conocía</span>
+      <button data-traer type="button" class="justify-self-start rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-accent-ink hover:brightness-110 disabled:opacity-60">Traer la última ronda de drand</button>
+      <span data-ronda class="text-xs text-muted">drand publica un número aleatorio nuevo cada 3 segundos. Lo mantienen Cloudflare, universidades y otras organizaciones.</span>
+    </li>
+  </ol>
+
+  <div data-resultado hidden class="grid gap-2 rounded-xl border border-accent p-4">
+    <span class="text-sm text-muted">Número ganador</span>
+    <b data-ganador class="font-mono text-4xl font-semibold text-accent"></b>
+    <span data-formula class="font-mono text-xs break-all text-muted"></span>
+    <span class="text-xs text-muted">Con la misma lista y la misma ronda, cualquiera que repita el cálculo llega al mismo número.</span>
+  </div>
+  <p data-error aria-live="polite" class="min-h-5 text-sm text-danger"></p>
+</figure>
+
+<script>
+  import { DRAND_QUICKNET, RELAYS_DRAND, azarCoincideConFirma, sha256, sortear } from "@rifaclara/shared";
+
+  for (const caja of document.querySelectorAll<HTMLElement>("[data-sorteo-demo]")) {
+    const q = <T extends HTMLElement>(s: string) => caja.querySelector<T>(s)!;
+    const lista = () => [...new Set(q<HTMLTextAreaElement>("[data-lista]").value.split(/[\s,;]+/).filter(Boolean))];
+    let ronda: { round: number; randomness: string } | null = null;
+
+    const calcular = async () => {
+      const l = lista();
+      const huella = await sha256(l.join("\n"));
+      const el = q("[data-huella]");
+      if (el.textContent !== huella) {
+        el.textContent = huella;
+        el.classList.add("bg-pick");
+        setTimeout(() => el.classList.remove("bg-pick"), 400);
+      }
+      if (!ronda || l.length === 0) return;
+      // En una rifa real el id es el de la rifa; aquí uno fijo de demostración.
+      const { ganadores } = await sortear({ azar: ronda.randomness, rifaId: "guia-demo", lista: l, premios: 1 });
+      const g = ganadores[0]!;
+      q("[data-resultado]").hidden = false;
+      q("[data-ganador]").textContent = g.linea;
+      q("[data-formula]").textContent = `sha256(azar:guia-demo:huella:0) mod ${l.length} = posición ${g.indice + 1} de la lista`;
+    };
+
+    q<HTMLTextAreaElement>("[data-lista]").addEventListener("input", () => { calcular().catch(() => {}); });
+
+    const boton = q<HTMLButtonElement>("[data-traer]");
+    boton.addEventListener("click", async () => {
+      boton.disabled = true;
+      q("[data-error]").textContent = "";
+      try {
+        const res = await fetch(`${RELAYS_DRAND[0]}/${DRAND_QUICKNET.chainHash}/public/latest`);
+        if (!res.ok) throw new Error();
+        const d = (await res.json()) as { round: number; randomness: string; signature: string };
+        if (!(await azarCoincideConFirma({ ronda: d.round, azar: d.randomness, firma: d.signature }))) throw new Error();
+        ronda = d;
+        const url = `${RELAYS_DRAND[0]}/${DRAND_QUICKNET.chainHash}/public/${d.round}`;
+        q("[data-ronda]").innerHTML = `Ronda <b class="font-mono">${d.round}</b> · azar <span class="font-mono break-all">${d.randomness.slice(0, 16)}…</span> · <a class="underline" href="${url}" target="_blank" rel="noopener">verla en drand</a>`;
+        boton.textContent = "Traer otra ronda";
+        await calcular();
+      } catch {
+        q("[data-error]").textContent = "No pudimos leer drand. Intenta de nuevo en unos segundos.";
+      } finally {
+        boton.disabled = false;
+      }
+    });
+  }
+</script>

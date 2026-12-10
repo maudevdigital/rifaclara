@@ -4,6 +4,15 @@ descripcion: Desde la meta de dinero hasta la entrega del premio. Cuántos núme
 publicado: 2026-09-15
 herramienta: sorteo-de-rifa
 orden: 1
+actualizado: 2026-12-10
+relacionadas: [cuanto-cobrar-por-numero-de-rifa, como-sortear-una-rifa]
+preguntas:
+  - p: ¿Qué se necesita para hacer una rifa?
+    r: "Una meta, uno o más premios, la cantidad de números y su precio, una fecha de sorteo, una forma de recibir los pagos y un método de sorteo que todos puedan revisar. En Chile, además, la ley reserva las rifas a entidades sin fines de lucro con autorización."
+  - p: ¿Cuánto tiempo antes hay que empezar a vender?
+    r: "Entre dos y cuatro semanas suele bastar para una rifa de 100 números. Menos tiempo deja poca venta; mucho más hace que la gente se olvide."
+  - p: ¿Se puede hacer una rifa online?
+    r: "Sí. Con una rifa online cada persona elige su número desde el celular, ves quién pagó y el sorteo queda registrado. También puedes combinarla con un talonario de papel para vender en persona."
 ---
 
 Una rifa bien organizada se vende rápido y termina sin reclamos. Una mal organizada deja números sin cobrar, gente preguntando si el sorteo fue de verdad y un grupo de WhatsApp incómodo. La diferencia casi nunca está en el premio: está en decidir las cosas antes de vender el primer número.
@@ -40,7 +49,7 @@ Algunas reglas que funcionan:
 - **Un precio redondo se vende mejor.** $1.000, $2.000 o $5.000 se pagan fácil en efectivo o transferencia.
 - **Si el premio es atractivo, sube el precio antes que la cantidad.** Es más fácil vender 100 números a $3.000 que 300 a $1.000.
 
-En la [guía de la rifa de 100 números](/guias/rifa-de-100-numeros) hay más ejemplos de cálculo.
+Para calcular el precio con tu meta y el costo de tus premios, usa la calculadora de [cuánto cobrar por número de rifa](/guias/cuanto-cobrar-por-numero-de-rifa). En la [guía de la rifa de 100 números](/guias/rifa-de-100-numeros) hay más ejemplos.
 
 ## 3. Revisa los permisos
 

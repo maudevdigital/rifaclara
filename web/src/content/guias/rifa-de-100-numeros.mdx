@@ -4,7 +4,19 @@ descripcion: Por qué 100 números es el formato más usado, cuánto cobrar por 
 publicado: 2026-09-15
 herramienta: sorteo-de-rifa
 orden: 3
+actualizado: 2026-12-10
+interactivo: Con calculadora
+relacionadas: [cuanto-cobrar-por-numero-de-rifa, numeros-de-rifa]
+preguntas:
+  - p: ¿Cuánto se junta con una rifa de 100 números?
+    r: "100 por el precio de cada número: a $1.000 son $100.000 y a $2.000, $200.000, si se venden todos. Conviene calcular con 80 números vendidos para no quedar corto."
+  - p: ¿Es mejor numerar del 00 al 99 o del 1 al 100?
+    r: "Del 00 al 99 si vas a usar las dos últimas cifras de una lotería para sortear; del 1 al 100 si la gente lo va a leer en una lista. Lo importante es usar el mismo formato en todas partes."
+  - p: ¿Qué probabilidad de ganar tiene quien compra un número?
+    r: "Con un solo premio, 1 en 100. Con tres números, 3 en 100. Si hay dos o tres premios, la probabilidad de ganar algo sube, y por eso varios premios suelen vender mejor que uno."
 ---
+import CalculadoraRifa from "../../components/guias/CalculadoraRifa.astro";
+import Probabilidad from "../../components/guias/Probabilidad.astro";
 
 La rifa de 100 números es la más común en Chile, y con razón: se organiza en una tarde, cabe en una hoja y un grupo pequeño alcanza a venderla completa. Esta guía reúne los números que conviene tener claros antes de partir.
 
@@ -31,6 +43,10 @@ La columna de 80 números existe por algo: **haz tus cálculos pensando en que n
 
 Como referencia, $1.000 y $2.000 son los precios más fáciles de vender; $5.000 funciona cuando el premio es muy atractivo o la causa mueve mucho a la gente.
 
+Prueba con tu precio y el costo de tu premio. Para el detalle de cómo elegir el precio, está la guía de [cuánto cobrar por número](/guias/cuanto-cobrar-por-numero-de-rifa).
+
+<CalculadoraRifa numeros={100} precio={2000} costoPremios={50000} vendidoPct={80} titulo="Calcula tu rifa de 100 números" />
+
 ## Qué premio conviene
 
 Un buen premio se entiende en una frase y la gente lo quiere. Algunas ideas que suelen funcionar:
@@ -49,6 +65,8 @@ Si compras el premio, **su costo sale de lo recaudado**. Un ejemplo:
 Una forma de ordenar la decisión: si el premio cuesta más de un tercio de lo que esperas recaudar, conviene buscar un premio donado o subir el precio del número.
 
 ## Dos o tres premios
+
+<Probabilidad total={100} comprados={2} premios={2} />
 
 Con 100 números también se pueden sortear varios premios: el primer número que sale se lleva el premio mayor, el segundo el siguiente, y así. Tener más premios hace la rifa más atractiva, pero cada premio comprado resta a lo recaudado. Muchas rifas usan un premio principal comprado y premios secundarios donados.
 

@@ -4,7 +4,20 @@ descripcion: Papelitos, lotería, apps o sorteo verificable. Qué método usar, 
 publicado: 2026-09-15
 herramienta: sorteo-de-rifa
 orden: 2
+actualizado: 2026-12-10
+interactivo: Con sorteo de prueba
+relacionadas: [como-hacer-una-rifa, numeros-de-rifa]
+preguntas:
+  - p: ¿Qué hago si en el sorteo sale un número que no se vendió?
+    r: "Lo más justo es sortear solo entre los números vendidos, así siempre gana alguien que pagó. Si usas el método tradicional con todos los números, avisa antes de vender que se repite el sorteo cuando sale uno no vendido."
+  - p: ¿Puedo usar la lotería para sortear mi rifa?
+    r: "Sí: se anuncia antes que gana el número que coincida con las últimas cifras de un sorteo oficial en una fecha dada. Con 100 números se usan las dos últimas cifras. Define también qué pasa si sale un número no vendido."
+  - p: ¿Cómo demuestro que el sorteo no estuvo arreglado?
+    r: "Publica la lista de números pagados antes del sorteo y usa un método cuyo azar no controles. Con un sorteo verificable, la lista queda sellada con una huella SHA-256 y el ganador sale de un número público de drand, así que cualquiera puede repetir el cálculo."
+  - p: ¿Se puede sortear una rifa en vivo por Instagram?
+    r: "Sí. Lo importante es que el resultado se pueda revisar después, no solo mirar en el momento. El sorteo de rifa de Rifa Clara se puede proyectar o transmitir y deja un enlace de comprobante para quien no estuvo conectado."
 ---
+import SorteoDemo from "../../components/guias/SorteoDemo.astro";
 
 Vendiste los números, cobraste y llegó el día. Ahora viene la parte en que la rifa puede terminar bien o terminar en sospechas: **el sorteo**. La pregunta que siempre aparece —"¿fue de verdad?"— se responde con el método que elijas y con cómo lo muestres.
 
@@ -47,6 +60,8 @@ Es el método del [sorteo de rifa de Rifa Clara](/sorteo-de-rifa). Funciona así
 3. Cuando llega esa ronda, los ganadores se calculan con una fórmula pública a partir de ese número aleatorio.
 
 Nadie conoce el número aleatorio antes de que se emita, así que nadie puede acomodar la lista para favorecer a alguien. Y como la fórmula es pública, **cualquier participante puede repetir el cálculo** con el enlace del comprobante y llegar a los mismos ganadores.
+
+<SorteoDemo />
 
 ## Qué hacer con los números no vendidos
 

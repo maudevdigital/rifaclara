@@ -1,0 +1,116 @@
+---
+/**
+ * Probabilidad de ganar según cuántos números compras, con una grilla y un
+ * botón que simula 100 sorteos para ver que el porcentaje se cumple.
+ */
+import { porcentaje, probabilidad } from "../../lib/calculo-rifa";
+
+interface Props { total?: number; comprados?: number; premios?: number }
+const { total = 100, comprados = 3, premios = 1 } = Astro.props;
+const p = probabilidad(total, comprados, premios);
+const opciones = [50, 100, 200];
+---
+<figure data-probabilidad data-total={total} class="interactivo grid gap-5 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+  <figcaption class="flex flex-wrap items-baseline justify-between gap-2">
+    <b class="font-display text-lg">¿Qué probabilidad tiene quien compra?</b>
+    <span class="text-xs text-muted">Cambia los valores y simula</span>
+  </figcaption>
+
+  <div class="grid gap-3 sm:grid-cols-3">
+    <label class="grid gap-1 text-sm">
+      <span class="font-semibold">Números de la rifa</span>
+      <select name="total" class="rounded-lg border border-line bg-bg px-3 py-2 font-mono">
+        {opciones.map((o) => <option value={o} selected={o === total}>{o}</option>)}
+      </select>
+    </label>
+    <label class="grid gap-1 text-sm">
+      <span class="flex justify-between"><span class="font-semibold">Números que compras</span><b data-salida="comprados" class="font-mono">{comprados}</b></span>
+      <input name="comprados" type="range" min="1" max="20" value={comprados} class="mt-2 accent-[var(--color-accent)]" />
+    </label>
+    <label class="grid gap-1 text-sm">
+      <span class="font-semibold">Premios</span>
+      <select name="premios" class="rounded-lg border border-line bg-bg px-3 py-2 font-mono">
+        {[1, 2, 3].map((o) => <option value={o} selected={o === premios}>{o}</option>)}
+      </select>
+    </label>
+  </div>
+
+  <div data-grilla class="grid grid-cols-10 gap-1" aria-hidden="true">
+    {Array.from({ length: total }, (_, i) => (
+      <span class:list={["aspect-square rounded-[3px] transition-colors", i < comprados ? "bg-pick" : "bg-salvia"]}></span>
+    ))}
+  </div>
+
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <p class="text-sm leading-relaxed">
+      Con <b data-salida="frase">{comprados} de {total} números y {premios === 1 ? "1 premio" : `${premios} premios`}</b>, la probabilidad de ganar algo es
+      <b data-salida="probabilidad" class="font-mono text-lg text-accent">{porcentaje(p)}</b>
+      <span data-salida="uno-en" class="text-muted">(1 en {Math.round(1 / p)})</span>.
+    </p>
+    <button data-simular type="button" class="rounded-xl border border-line bg-bg px-4 py-2.5 text-sm font-semibold hover:border-accent hover:text-accent disabled:opacity-60">Simular 100 sorteos</button>
+  </div>
+  <p data-resultado aria-live="polite" class="min-h-5 text-sm text-muted"></p>
+</figure>
+
+<script>
+  import { porcentaje, probabilidad } from "../../lib/calculo-rifa";
+
+  const azar = (n: number) => crypto.getRandomValues(new Uint32Array(1))[0]! % n;
+
+  for (const caja of document.querySelectorAll<HTMLElement>("[data-probabilidad]")) {
+    const campo = (n: string) => caja.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${n}"]`)!;
+    const salida = (n: string) => caja.querySelector<HTMLElement>(`[data-salida="${n}"]`)!;
+    const grilla = caja.querySelector<HTMLElement>("[data-grilla]")!;
+    const resultado = caja.querySelector<HTMLElement>("[data-resultado]")!;
+    const boton = caja.querySelector<HTMLButtonElement>("[data-simular]")!;
+    const leer = () => ({ total: Number(campo("total").value), comprados: Number(campo("comprados").value), premios: Number(campo("premios").value) });
+
+    // Los números comprados quedan repartidos por la grilla, como en una rifa real.
+    let mios = new Set<number>();
+    const repartir = () => {
+      const { total, comprados } = leer();
+      mios = new Set();
+      while (mios.size < comprados) mios.add(azar(total));
+    };
+    const pintar = (ganadores: number[] = []) => {
+      const { total } = leer();
+      if (grilla.children.length !== total) grilla.replaceChildren(...Array.from({ length: total }, () => document.createElement("span")));
+      [...grilla.children].forEach((c, i) => {
+        const gana = ganadores.includes(i);
+        c.className = `aspect-square rounded-[3px] transition-colors ${gana ? (mios.has(i) ? "bg-ok" : "bg-ink") : mios.has(i) ? "bg-pick" : "bg-salvia"}`;
+      });
+    };
+    const actualizar = () => {
+      const { total, comprados, premios } = leer();
+      const p = probabilidad(total, comprados, premios);
+      salida("comprados").textContent = String(comprados);
+      salida("frase").textContent = `${comprados} de ${total} números y ${premios === 1 ? "1 premio" : `${premios} premios`}`;
+      salida("probabilidad").textContent = porcentaje(p);
+      salida("uno-en").textContent = `(1 en ${Math.round(1 / p)})`;
+      resultado.textContent = "";
+      repartir();
+      pintar();
+    };
+
+    boton.addEventListener("click", async () => {
+      const { total, premios } = leer();
+      boton.disabled = true;
+      let ganadas = 0;
+      for (let s = 1; s <= 100; s++) {
+        const quedan = Array.from({ length: total }, (_, i) => i);
+        const ganadores = Array.from({ length: premios }, () => quedan.splice(azar(quedan.length), 1)[0]!);
+        if (ganadores.some((g) => mios.has(g))) ganadas++;
+        pintar(ganadores);
+        resultado.textContent = `Sorteo ${s} de 100 · ganaste en ${ganadas}`;
+        await new Promise((r) => setTimeout(r, s < 10 ? 120 : 12));
+      }
+      const esperado = Math.round(probabilidad(total, mios.size, premios) * 100);
+      resultado.textContent = `En 100 sorteos ganaste ${ganadas} ${ganadas === 1 ? "vez" : "veces"}. Lo esperado era cerca de ${esperado}: el azar no reparte parejo en pocas pruebas, pero se acerca con muchas.`;
+      boton.disabled = false;
+    });
+
+    caja.addEventListener("input", actualizar);
+    repartir();
+    pintar();
+  }
+</script>

@@ -3,19 +3,32 @@ import { getCollection } from "astro:content";
 import Base from "../../layouts/Base.astro";
 
 const guias = (await getCollection("guias")).sort((a, b) => a.data.orden - b.data.orden);
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  name: "Guías para organizar una rifa",
+  url: new URL("/guias", Astro.site).href,
+  inLanguage: "es-CL",
+  mainEntity: {
+    "@type": "ItemList",
+    itemListElement: guias.map((g, i) => ({ "@type": "ListItem", position: i + 1, url: new URL(`/guias/${g.id}`, Astro.site).href, name: g.data.titulo })),
+  },
+};
 ---
 <Base
   title="Guías para organizar una rifa en Chile | Rifa Clara"
   description="Guías prácticas para hacer una rifa: cuánto cobrar por número, cómo vender, controlar pagos y sortear de forma transparente."
 >
+  <script type="application/ld+json" slot="head" set:html={JSON.stringify(jsonLd)} />
   <section class="grid gap-3 pt-4 pb-10">
     <h1 class="text-4xl font-semibold tracking-tight sm:text-5xl">Guías para organizar una rifa</h1>
-    <p class="max-w-[60ch] text-lg text-muted">Todo lo que conviene saber antes de vender el primer número, escrito para rifas en Chile.</p>
+    <p class="max-w-[60ch] text-lg text-muted">Todo lo que conviene saber antes de vender el primer número, escrito para rifas en Chile. Algunas traen una herramienta para probar con tus propios números.</p>
   </section>
   <ul class="grid gap-4 md:grid-cols-3">
     {guias.map((g) => (
       <li class="grid">
         <a href={`/guias/${g.id}`} class="grid content-start gap-3 rounded-2xl border border-line bg-surface p-5 hover:border-accent">
+          {g.data.interactivo && <span class="justify-self-start rounded-full bg-ok-soft px-2.5 py-0.5 font-mono text-xs text-ok">{g.data.interactivo}</span>}
           <h2 class="text-lg leading-snug font-semibold">{g.data.titulo}</h2>
           <p class="text-sm leading-relaxed text-muted">{g.data.descripcion}</p>
           <span class="text-sm font-semibold text-accent">Leer guía →</span>

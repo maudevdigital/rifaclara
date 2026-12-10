@@ -1,0 +1,91 @@
+---
+titulo: Cuánto cobrar por número de rifa (con calculadora)
+descripcion: Cómo fijar el precio de cada número a partir de tu meta y del costo de los premios, cuántos números poner y cuánto vender para no perder plata.
+publicado: 2026-12-10
+herramienta: sorteo-de-rifa
+orden: 2.5
+interactivo: Con calculadora
+relacionadas: [rifa-de-100-numeros, rifa-a-beneficio, como-hacer-una-rifa]
+preguntas:
+  - p: ¿Cuánto cobrar por número en una rifa de 100 números?
+    r: "Entre $1.000 y $2.000 es lo que más fácil se vende. A $2.000, vendiendo los 100 números juntas $200.000; si vendes 80, $160.000. Haz tus cálculos con 80, no con 100."
+  - p: ¿Conviene un precio bajo con más números, o un precio alto con menos?
+    r: "Si el premio es atractivo, sube el precio antes que la cantidad: es más fácil vender 100 números a $3.000 que 300 a $1.000, porque la cantidad de números depende de cuánta gente alcanzas a contactar."
+  - p: ¿Cuánto debería costar el premio?
+    r: "Una regla prudente es que el premio no se coma más de un tercio de lo que juntas vendiendo todo. Así, aunque vendas solo la mitad, no pierdes plata. La calculadora de esta guía te muestra desde cuántos números vendidos dejas de perder."
+  - p: ¿Rifa Clara cobra comisión por cada número vendido?
+    r: "No. El dinero de los números te llega directo por transferencia. Crear la rifa es gratis y los primeros 30 números reservados no cuestan nada; para vender más se activa Plus, un pago único de $2.990. Las rifas de más de 100 números tienen un pago único según su tamaño."
+---
+import CalculadoraRifa from "../../components/guias/CalculadoraRifa.astro";
+import Probabilidad from "../../components/guias/Probabilidad.astro";
+
+El precio de un número de rifa no se adivina: sale de una cuenta con tres datos que ya tienes o puedes averiguar en cinco minutos. **Cuánto necesitas juntar, cuánto cuestan los premios y cuántos números vas a vender de verdad.** Con eso, el precio casi se elige solo.
+
+## La cuenta que conviene hacer primero
+
+1. **La meta:** cuánto dinero tiene que quedar al final. Por ejemplo, $150.000 para la operación de una mascota.
+2. **Los premios:** si se compran, se suman a la meta. Si los premios cuestan $50.000, la rifa tiene que juntar $200.000.
+3. **Lo que de verdad vas a vender:** casi ninguna rifa vende todos sus números. Planifica con el 80 %.
+
+Con esos datos: $200.000 ÷ 80 números vendidos = **$2.500 por número**. Si quieres un precio redondo, $3.000 te da margen; si sientes que $3.000 es mucho para tu gente, la salida es pedir premios donados o bajar la meta, no subir la cantidad de números a ciegas.
+
+## Calcula tu rifa
+
+Cambia los valores con tus números. La raya vertical marca el **punto de equilibrio**: cuántos números tienes que vender para cubrir los premios. Bajo esa raya, la rifa pierde plata.
+
+<CalculadoraRifa numeros={100} precio={2000} costoPremios={60000} vendidoPct={80} />
+
+Tres cosas que se ven al jugar con la calculadora:
+
+- **Los premios donados cambian todo.** Con el costo de los premios en $0, el punto de equilibrio es cero y cada número vendido es ganancia.
+- **Un premio caro hace que la rifa dependa de venderse casi entera.** Si el punto de equilibrio pasa del 60 %, conviene bajar el costo del premio o subir el precio.
+- **Subir el precio mueve más que subir la cantidad.** Pasar de $2.000 a $3.000 aumenta lo que juntas en la mitad con la misma gente; pasar de 100 a 150 números exige un 50 % más de compradores.
+
+## Precios que se venden sin pensarlo
+
+En las rifas que se han creado en Rifa Clara, el precio por número va de $1.000 a $10.000, y el más común es $2.000. Como referencia:
+
+| Precio | Cuándo funciona |
+|---|---|
+| $1.000 | Curso o colegio, mucha gente que compra uno o dos números |
+| $2.000 a $3.000 | Rifas a beneficio, salud, mascotas: la gente compra por la causa |
+| $5.000 a $10.000 | Premio grande o un grupo más chico que puede pagar más; con 100 números o menos |
+
+Un precio redondo se paga más fácil, en efectivo o por transferencia. Evita precios como $1.750: nadie los recuerda y complican el vuelto.
+
+## Cuántos números poner
+
+La cantidad no la decide la meta, la decide **cuánta gente te va a comprar**. Haz esta estimación:
+
+- Cuántas personas venden (tú, tu familia, el curso).
+- A cuántas personas puede llegar cada una: contactos de WhatsApp que de verdad responden.
+- Cuántos números compra cada persona en promedio: entre 1 y 2.
+
+Si son cuatro personas que llegan a 25 contactos cada una y cada contacto compra 1,5 números, venderán unos 150 números. Una rifa de 150 a 200 números es realista; una de 500, no.
+
+En la [guía de números de rifa](/guias/numeros-de-rifa) hay más sobre cómo repartir los números entre varios vendedores.
+
+## Lo que recibe quien compra
+
+El precio también se siente: quien compra compara lo que paga con lo que puede ganar. Con 100 números y un solo premio, cada número tiene 1 en 100 de ganar. Prueba cómo cambia con más números comprados o con más premios:
+
+<Probabilidad total={100} comprados={3} premios={1} />
+
+Por eso **dos o tres premios venden más que uno solo**, aunque sumen lo mismo: la probabilidad de ganar algo sube y la rifa se siente más justa. Si el premio vale $60.000 y la rifa tiene 100 números, cada número "vale" $600 en premio; el resto es aporte a tu causa, y en una rifa a beneficio está bien decirlo así.
+
+## Errores que se repiten
+
+- **Fijar el precio solo por la meta**, sin pensar a quién le vas a vender.
+- **Comprar el premio antes de saber el punto de equilibrio.** Primero la cuenta, después el premio.
+- **Planificar como si se vendiera todo.** Calcula con el 80 %.
+- **Cambiar el precio a mitad de la rifa.** Quien compró antes siente que pagó de más, o de menos.
+
+## Resumen
+
+1. Suma la meta y el costo de los premios.
+2. Divide por los números que de verdad vas a vender (el 80 % de la rifa).
+3. Redondea a un precio fácil de pagar: $1.000, $2.000, $3.000 o $5.000.
+4. Revisa en la calculadora que el punto de equilibrio quede bajo la mitad de la rifa.
+5. Si no cuadra, pide premios donados o baja la meta antes de subir la cantidad de números.
+
+Con el precio definido, el resto del camino, desde los permisos hasta el sorteo, está en [cómo hacer una rifa](/guias/como-hacer-una-rifa).

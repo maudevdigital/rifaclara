@@ -4,7 +4,18 @@ descripcion: "Cómo armar una rifa solidaria: fijar la meta, conseguir premios d
 publicado: 2026-09-21
 herramienta: sorteo-de-rifa
 orden: 5
+actualizado: 2026-12-10
+interactivo: Con calculadora
+relacionadas: [cuanto-cobrar-por-numero-de-rifa, como-hacer-una-rifa]
+preguntas:
+  - p: ¿Cómo se organiza una rifa solidaria?
+    r: "Parte por una meta concreta (cuánto, para qué y para cuándo), consigue premios donados, cuenta la causa sin exponer de más, ordena los permisos y rinde cuentas al final con lo que se juntó y en qué se usó."
+  - p: ¿Cómo consigo premios para una rifa a beneficio?
+    r: "Pidiéndolos: negocios del barrio, emprendedores y conocidos suelen donar si les ofreces mencionarlos al difundir la rifa. Un premio donado hace que cada número vendido vaya completo a la causa."
+  - p: ¿Qué hay que mostrar al terminar una rifa a beneficio?
+    r: "Cuánto se juntó, en qué se usó con algún respaldo (boleta, foto, transferencia) y quién ganó. Rendir cuentas es lo que hace que la próxima vez la gente vuelva a comprar."
 ---
+import CalculadoraRifa from "../../components/guias/CalculadoraRifa.astro";
 
 Una rifa a beneficio se organiza igual que cualquier otra, pero se juega algo más: la confianza de la gente que puso plata por una causa. Quien compra un número en una rifa solidaria no está comprando una probabilidad, está aportando. Por eso lo que más importa no es el premio, sino que al final quede claro cuánto se juntó y en qué se usó.
 
@@ -29,6 +40,10 @@ Con la meta fija, el resto se calcula solo:
 | $600.000 | 300 | $2.000 | $600.000 |
 
 **Calcula siempre pensando en vender un 80 %.** Si la meta solo se alcanza vendiendo el último número, vas a quedar corto. Las tablas completas están en [rifa de 100 números](/guias/rifa-de-100-numeros).
+
+Con premios donados, el costo de los premios es cero y cada número vendido va completo a la meta. Prueba con tus números:
+
+<CalculadoraRifa numeros={100} precio={2000} costoPremios={0} vendidoPct={80} titulo="Calcula cuánto juntas para la causa" />
 
 ## Los premios se piden, no se compran
 

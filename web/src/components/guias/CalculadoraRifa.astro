@@ -1,0 +1,98 @@
+---
+/**
+ * Calculadora de rifa para las guías: cuánto se junta, cuánto queda después de
+ * los premios y cuántos números hay que vender para no perder. El primer
+ * resultado se calcula en el servidor, así la página tiene contenido sin JavaScript.
+ */
+import { calcularRifa, pesos } from "../../lib/calculo-rifa";
+
+interface Props { numeros?: number; precio?: number; costoPremios?: number; vendidoPct?: number; titulo?: string }
+const { numeros = 100, precio = 2000, costoPremios = 60000, vendidoPct = 80, titulo = "Calcula tu rifa" } = Astro.props;
+const r = calcularRifa({ numeros, precio, costoPremios, vendidoPct });
+const equilibrioPct = r.equilibrio === null ? 100 : (r.equilibrio / numeros) * 100;
+---
+<figure data-calculadora class="interactivo grid gap-5 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+  <figcaption class="flex flex-wrap items-baseline justify-between gap-2">
+    <b class="font-display text-lg">{titulo}</b>
+    <span class="text-xs text-muted">Mueve los valores: se recalcula al instante</span>
+  </figcaption>
+
+  <div class="grid gap-3 sm:grid-cols-3">
+    <label class="grid gap-1 text-sm">
+      <span class="font-semibold">Cantidad de números</span>
+      <input name="numeros" type="number" inputmode="numeric" min="10" max="2000" step="10" value={numeros} class="rounded-lg border border-line bg-bg px-3 py-2 font-mono" />
+    </label>
+    <label class="grid gap-1 text-sm">
+      <span class="font-semibold">Precio por número</span>
+      <input name="precio" type="number" inputmode="numeric" min="0" step="500" value={precio} class="rounded-lg border border-line bg-bg px-3 py-2 font-mono" />
+    </label>
+    <label class="grid gap-1 text-sm">
+      <span class="font-semibold">Lo que cuestan los premios</span>
+      <input name="costoPremios" type="number" inputmode="numeric" min="0" step="5000" value={costoPremios} class="rounded-lg border border-line bg-bg px-3 py-2 font-mono" />
+    </label>
+  </div>
+
+  <label class="grid gap-2 text-sm">
+    <span class="flex justify-between gap-3"><span class="font-semibold">¿Cuánto esperas vender?</span><b data-salida="pct" class="font-mono">{vendidoPct} %</b></span>
+    <input name="vendidoPct" type="range" min="0" max="100" step="5" value={vendidoPct} class="accent-[var(--color-accent)]" />
+  </label>
+
+  <div class="grid gap-2" aria-hidden="true">
+    <div class="relative h-3 rounded-full bg-salvia">
+      <div data-barra class:list={["absolute inset-y-0 left-0 rounded-full transition-[width]", r.queda >= 0 ? "bg-ok" : "bg-danger"]} style={`width:${vendidoPct}%`}></div>
+      <div data-marca class="absolute -inset-y-1 w-0.5 bg-ink" style={`left:${equilibrioPct}%`}></div>
+    </div>
+    <div class="flex justify-between text-xs text-muted"><span>0</span><span>La raya marca desde dónde ya no pierdes</span><span data-salida="total">{numeros}</span></div>
+  </div>
+
+  <dl class="grid gap-3 sm:grid-cols-3" aria-live="polite">
+    <div class="grid gap-0.5 rounded-xl bg-salvia p-4">
+      <dt class="text-xs text-muted">Juntas vendiendo <span data-salida="vendidos">{r.vendidos}</span></dt>
+      <dd data-salida="recaudado" class="font-mono text-2xl font-semibold">{pesos(r.recaudado)}</dd>
+      <dd class="text-xs text-muted">Si vendes todo: <span data-salida="siVendesTodo">{pesos(r.siVendesTodo)}</span></dd>
+    </div>
+    <div class="grid gap-0.5 rounded-xl bg-salvia p-4">
+      <dt class="text-xs text-muted">Te queda después de premios</dt>
+      <dd data-salida="queda" class:list={["font-mono text-2xl font-semibold", r.queda < 0 && "text-danger"]}>{pesos(r.queda)}</dd>
+      <dd class="text-xs text-muted">Rifa Clara: <span data-salida="costo">{r.costoRifaClara ? pesos(r.costoRifaClara) : "$0"}</span></dd>
+    </div>
+    <div class="grid gap-0.5 rounded-xl bg-salvia p-4">
+      <dt class="text-xs text-muted">Para no perder, vende al menos</dt>
+      <dd data-salida="equilibrio" class="font-mono text-2xl font-semibold">{r.equilibrio === null ? "No alcanza" : `${r.equilibrio} números`}</dd>
+      <dd data-salida="equilibrioPct" class="text-xs text-muted">{r.equilibrio === null ? "Sube el precio o baja el costo de los premios" : `el ${Math.round(equilibrioPct)} % de la rifa`}</dd>
+    </div>
+  </dl>
+  <p data-salida="explicacion" class="text-xs text-muted">{r.explicacionCosto} Sin comisión por venta: el dinero de los números llega directo a ti.</p>
+</figure>
+
+<script>
+  import { calcularRifa, pesos } from "../../lib/calculo-rifa";
+
+  for (const caja of document.querySelectorAll<HTMLElement>("[data-calculadora]")) {
+    const campo = (n: string) => caja.querySelector<HTMLInputElement>(`[name="${n}"]`)!;
+    const salida = (n: string) => caja.querySelector<HTMLElement>(`[data-salida="${n}"]`)!;
+    const actualizar = () => {
+      const numeros = Math.min(2000, Math.max(1, Number(campo("numeros").value) || 1));
+      const vendidoPct = Number(campo("vendidoPct").value);
+      const r = calcularRifa({ numeros, precio: Number(campo("precio").value) || 0, costoPremios: Number(campo("costoPremios").value) || 0, vendidoPct });
+      const equilibrioPct = r.equilibrio === null ? 100 : (r.equilibrio / numeros) * 100;
+      salida("pct").textContent = `${vendidoPct} %`;
+      salida("total").textContent = String(numeros);
+      salida("vendidos").textContent = String(r.vendidos);
+      salida("recaudado").textContent = pesos(r.recaudado);
+      salida("siVendesTodo").textContent = pesos(r.siVendesTodo);
+      salida("queda").textContent = pesos(r.queda);
+      salida("queda").classList.toggle("text-danger", r.queda < 0);
+      salida("costo").textContent = r.costoRifaClara ? pesos(r.costoRifaClara) : "$0";
+      salida("equilibrio").textContent = r.equilibrio === null ? "No alcanza" : `${r.equilibrio} números`;
+      salida("equilibrioPct").textContent = r.equilibrio === null ? "Sube el precio o baja el costo de los premios" : `el ${Math.round(equilibrioPct)} % de la rifa`;
+      salida("explicacion").textContent = `${r.explicacionCosto} Sin comisión por venta: el dinero de los números llega directo a ti.`;
+      const barra = caja.querySelector<HTMLElement>("[data-barra]")!;
+      barra.style.width = `${vendidoPct}%`;
+      barra.classList.toggle("bg-ok", r.queda >= 0);
+      barra.classList.toggle("bg-danger", r.queda < 0);
+      caja.querySelector<HTMLElement>("[data-marca]")!.style.left = `${equilibrioPct}%`;
+    };
+    caja.addEventListener("input", actualizar);
+  }
+</script>
